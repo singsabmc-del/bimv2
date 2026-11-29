@@ -40,6 +40,7 @@ import { StudentGeneralInfoDocument } from './StudentGeneralInfoDocument';
 export const StudentPortalView: React.FC = () => {
   const {
     classData,
+    orderedClassList,
     selectedClassId,
     selectedStudentForProfile,
     setSelectedStudentForProfile,
@@ -83,7 +84,8 @@ export const StudentPortalView: React.FC = () => {
   const [receiptStatusFilter, setReceiptStatusFilter] = useState<string>('all');
 
   // Collect all students across all classes
-  const allStudents = Object.values(classData).flatMap((cls) =>
+  // staff see the students of the current branch (header switcher); a student account finds itself anywhere
+  const allStudents = (currentUser.role === 'student' ? Object.values(classData) : orderedClassList).flatMap((cls) =>
     cls.students.map((st) => ({ ...st, className: cls.className, classId: cls.classId }))
   );
 

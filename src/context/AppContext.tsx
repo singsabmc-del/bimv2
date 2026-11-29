@@ -889,12 +889,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [classData, classOrder]);
 
   // Computed ordered class list (Filtered by active Campus Branch)
+  // Teachers are not limited by the device's branch switcher: their own classes are picked per page.
   const orderedClassList = useMemo(() => {
-    if (currentBranchId === 'all') {
+    if (currentBranchId === 'all' || currentUser?.role === 'teacher') {
       return allClassesList;
     }
     return allClassesList.filter((c) => (c.branchId || 'branch-central') === currentBranchId);
-  }, [allClassesList, currentBranchId]);
+  }, [allClassesList, currentBranchId, currentUser?.role]);
 
   const [selectedClassId, setSelectedClassId] = useState<string>('1A');
 

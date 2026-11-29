@@ -69,7 +69,7 @@ export const StudentAttendanceView: React.FC = () => {
   }, [orderedClassList, activeClassId]);
 
   const isTeacher = currentUser.role === 'teacher';
-  const currentClass = classData[activeClassId] || orderedClassList[0] || Object.values(classData)[0];
+  const currentClass = orderedClassList.find((c) => c.classId === activeClassId) || orderedClassList[0] || classData[activeClassId] || Object.values(classData)[0];
 
   // Persistent attendance store
   // Shared through Supabase (every teacher's phone sees the same attendance)

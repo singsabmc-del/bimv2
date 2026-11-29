@@ -85,7 +85,7 @@ export const Student31DaysAttendanceReport: React.FC<Student31DaysAttendanceRepo
   const [activeDayQuick, setActiveDayQuick] = useState<number>(1);
 
   const currentClass =
-    classData[activeClassId] || orderedClassList[0] || Object.values(classData)[0];
+    orderedClassList.find((c) => c.classId === activeClassId) || orderedClassList[0] || classData[activeClassId] || Object.values(classData)[0];
 
   // Number of days in the selected month
   const monthIdx = MONTH_NAMES.indexOf(selectedMonth as any);
