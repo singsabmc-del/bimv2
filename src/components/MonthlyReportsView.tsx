@@ -67,7 +67,7 @@ export const MonthlyReportsView: React.FC<MonthlyReportsViewProps> = ({
   const [activeReport, setActiveReport] = useState<MonthlyReportType>(initialReportType);
   const [selectedClassReportId, setSelectedClassReportId] = useState<string>(selectedClassId || '1A');
 
-  const currentClass = classData[selectedClassReportId] || orderedClassList[0] || Object.values(classData)[0];
+  const currentClass = orderedClassList.find((c) => c.classId === selectedClassReportId) || orderedClassList[0] || classData[selectedClassReportId] || Object.values(classData)[0];
 
   const handlePrint = () => {
     window.print();

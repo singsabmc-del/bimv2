@@ -127,7 +127,9 @@ export const OfficialClassRosterView: React.FC = () => {
   // Mode: 'official_image' (the 15 students uploaded by user), or classId (1A, 1B, 2A...)
   const [selectedRosterSource, setSelectedRosterSource] = useState<string>('official_image');
   // Delete a student (Admin only — needs delete permission; not on old-year archives or the sample image list)
-  const rosterSourceClassId = rosterClassData[selectedRosterSource] ? selectedRosterSource : rosterClassList[0]?.classId || '';
+  // only classes of the current branch (header branch switcher) can be shown
+  const inRosterBranch = (id: string) => rosterClassList.some((c) => c.classId === id);
+  const rosterSourceClassId = inRosterBranch(selectedRosterSource) ? selectedRosterSource : rosterClassList[0]?.classId || '';
   const canDeleteHere = permissions.canDelete && !isArchiveView && selectedRosterSource !== 'official_image' && !!rosterSourceClassId;
 
   // Vertical Slice states
@@ -227,7 +229,7 @@ export const OfficialClassRosterView: React.FC = () => {
   // Convert current student records into RosterStudentRow structure
   const activeStudents: RosterStudentRow[] = useMemo(() => {
     if (selectedRosterSource === 'official_image') return [];
-    const cls = rosterClassData[selectedRosterSource] || rosterClassList[0] || Object.values(rosterClassData)[0];
+    const cls = (inRosterBranch(selectedRosterSource) ? rosterClassData[selectedRosterSource] : null) || rosterClassList[0];
     if (!cls) return [];
 
     return cls.students.map((st, idx) => {
@@ -247,7 +249,7 @@ export const OfficialClassRosterView: React.FC = () => {
         originalStudent: st,
       };
     });
-  }, [selectedRosterSource, rosterClassData, rosterClassList]);
+  }, [selectedRosterSource, rosterClassData, rosterClassList]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Filtered classes in left slice
   const filteredClasses = useMemo(() => {
@@ -305,7 +307,7 @@ export const OfficialClassRosterView: React.FC = () => {
   // Switching the roster year: keep the same class when it exists in that year, otherwise pick its first class
   useEffect(() => {
     if (selectedRosterSource === 'official_image') return;
-    const keep = rosterClassData[selectedRosterSource] ? selectedRosterSource : rosterClassList[0]?.classId;
+    const keep = inRosterBranch(selectedRosterSource) ? selectedRosterSource : rosterClassList[0]?.classId;
     if (keep) handleSelectSource(keep);
     else setAcademicYear(rosterYear);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -358,9 +360,9 @@ export const OfficialClassRosterView: React.FC = () => {
     );
   };
 
-  // No sample roster any more — always open a real class (the first one)
+  // No sample roster any more — always open a real class of the current branch (the first one)
   useEffect(() => {
-    if (selectedRosterSource === 'official_image' && rosterClassList[0]) {
+    if ((selectedRosterSource === 'official_image' || !inRosterBranch(selectedRosterSource)) && rosterClassList[0]) {
       handleSelectSource(rosterClassList[0].classId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

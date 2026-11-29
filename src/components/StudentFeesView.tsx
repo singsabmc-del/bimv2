@@ -142,7 +142,8 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
     openInvoiceVerification,
   } = useApp();
 
-  const currentClass = classData[selectedClassId] || orderedClassList[0] || Object.values(classData)[0];
+  // the selected class must belong to the current branch (header branch switcher)
+  const currentClass = orderedClassList.find((c) => c.classId === selectedClassId) || orderedClassList[0] || classData[selectedClassId] || Object.values(classData)[0];
 
   // Total students across all classes for school-wide clear
   const totalSchoolStudents = useMemo(() => {
