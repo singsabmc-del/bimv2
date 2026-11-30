@@ -303,7 +303,7 @@ export const SystemSettingsView: React.FC = () => {
   const [formUserName, setFormUserName] = useState('');
   const [formUserKhmerName, setFormUserKhmerName] = useState('');
   const [formUserUsername, setFormUserUsername] = useState('');
-  const [formUserRole, setFormUserRole] = useState<'admin' | 'cashier' | 'accountant' | 'teacher' | 'student'>('teacher');
+  const [formUserRole, setFormUserRole] = useState<'admin' | 'cashier' | 'accountant' | 'teacher' | 'staff' | 'student'>('teacher');
   const [formUserEmail, setFormUserEmail] = useState('');
   const [formUserPhone, setFormUserPhone] = useState('');
   const [formUserPassword, setFormUserPassword] = useState('');
@@ -2407,6 +2407,8 @@ export const SystemSettingsView: React.FC = () => {
                               ? 'bg-sky-100 text-sky-800'
                               : u.role === 'teacher'
                               ? 'bg-indigo-100 text-indigo-800'
+                              : u.role === 'staff'
+                              ? 'bg-orange-100 text-orange-800'
                               : 'bg-emerald-100 text-emerald-800'
                           }`}
                         >
@@ -2621,6 +2623,7 @@ export const SystemSettingsView: React.FC = () => {
                     <option value="cashier">Cashier (បេឡាករ · គ្រប់គ្រងសិស្ស + ចំណូលប្រចាំថ្ងៃ)</option>
                     <option value="accountant">Accounting (គណនេយ្យ · គ្រូ + របាយការណ៍ប្រចាំខែ + ការកំណត់)</option>
                     <option value="teacher">Teacher (គ្រូ · មើលបញ្ជីសិស្ស + ស្រង់វត្តមាន)</option>
+                    <option value="staff">Staff (បុគ្គលិក · Check In + សុំច្បាប់ + ការងារ)</option>
                     <option value="student">Student (សិស្ស)</option>
                   </select>
                 </div>
@@ -2832,6 +2835,7 @@ export const SystemSettingsView: React.FC = () => {
                     <option value="cashier">Cashier (បេឡាករ · គ្រប់គ្រងសិស្ស + ចំណូលប្រចាំថ្ងៃ)</option>
                     <option value="accountant">Accounting (គណនេយ្យ · គ្រូ + របាយការណ៍ប្រចាំខែ + ការកំណត់)</option>
                     <option value="teacher">Teacher (គ្រូ · មើលបញ្ជីសិស្ស + ស្រង់វត្តមាន)</option>
+                    <option value="staff">Staff (បុគ្គលិក · Check In + សុំច្បាប់ + ការងារ)</option>
                     <option value="student">Student (សិស្ស)</option>
                   </select>
                 </div>

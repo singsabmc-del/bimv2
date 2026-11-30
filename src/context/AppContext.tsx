@@ -1239,6 +1239,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           canViewAllClasses: true,
           canExportBackup: false,
         };
+      case 'staff':
+        // Non-teaching staff: only their own check-in, leave and work items
+        return {
+          canEdit: false,
+          canDelete: false,
+          canCollectFee: false,
+          canModifySettings: false,
+          canViewAllClasses: false,
+          canExportBackup: false,
+        };
       case 'teacher':
         return {
           canEdit: false, // Read only
@@ -2036,6 +2046,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ? 'cashier123'
         : matchedUser.role === 'teacher'
         ? 'teacher123'
+        : matchedUser.role === 'staff'
+        ? 'staff123'
         : 'student123');
 
     // Phone login always needs the account's own password (no shared fallback password)

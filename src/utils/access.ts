@@ -4,6 +4,8 @@
 //   3. Accounting – Teacher Management, Monthly Report, Income Statistics, Settings
 //   4. Teacher    – own Check In + Leave Request; own class only: Student List (view only), Student Attendance (use),
 //                   Student Information (view only)
+//   5. Staff      – non-teaching staff (guard, driver, cleaner, librarian…): own Check In, attendance,
+//                   leave, work plan, meetings and the work calendar only
 import type { UserRole } from '../types';
 import type { NavTab } from '../components/Sidebar';
 
@@ -12,6 +14,7 @@ export const ROLE_LABELS: Record<UserRole, { km: string; en: string }> = {
   cashier: { km: 'បេឡាករ', en: 'Cashier' },
   accountant: { km: 'គណនេយ្យ', en: 'Accounting' },
   teacher: { km: 'គ្រូបង្រៀន', en: 'Teacher' },
+  staff: { km: 'បុគ្គលិក', en: 'Staff' },
   student: { km: 'សិស្ស', en: 'Student' },
 };
 
@@ -34,6 +37,7 @@ export const ROLE_TABS: Record<UserRole, NavTab[] | null> = {
   accountant: ['overview', ...TEACHER_MGMT, ...MONTHLY_REPORTS, 'student_payment_history', 'income_statistics', 'system_settings'],
   // Teacher: Check In is the front page; only their own class and their own records
   teacher: ['teacher_checkin', 'my_attendance', 'work_plan', 'meetings', 'work_calendar', 'my_schedule', 'teacher_leave', 'student_list', 'official_roster', 'student_attendance', 'student_info', 'student_portal', 'student_records', 'academic_scores'],
+  staff: ['teacher_checkin', 'my_attendance', 'teacher_leave', 'work_plan', 'meetings', 'work_calendar'],
   student: ['student_info', 'student_portal'],
 };
 
