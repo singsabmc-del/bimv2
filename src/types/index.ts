@@ -1,7 +1,7 @@
 export type Currency = 'USD' | 'KHR';
 export type Language = 'km' | 'en';
 
-export type UserRole = 'admin' | 'cashier' | 'accountant' | 'teacher' | 'student';
+export type UserRole = 'admin' | 'cashier' | 'accountant' | 'teacher' | 'staff' | 'student';
 
 export interface UserProfile {
   id: string;

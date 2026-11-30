@@ -490,7 +490,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     .map((sec) => ({ ...sec, items: sec.items.filter((it) => canOpenTab(currentUser.role, it.id)) }))
     .filter((sec) => sec.items.length > 0)
     // A teacher's own tools (Check In, Leave Request) come first as "My work"
-    .map((sec) => ((currentUser.role === 'teacher' || currentUser.role === 'cashier') && sec.id === 'teacher' ? { ...sec, id: 'mine', title: 'My Work', titleKhmer: 'ការងាររបស់ខ្ញុំ' } : sec))
+    .map((sec) => ((currentUser.role === 'teacher' || currentUser.role === 'staff' || currentUser.role === 'cashier') && sec.id === 'teacher' ? { ...sec, id: 'mine', title: 'My Work', titleKhmer: 'ការងាររបស់ខ្ញុំ' } : sec))
     .sort((a, b) => (a.id === 'mine' ? -1 : b.id === 'mine' ? 1 : 0));
 
   return (
@@ -615,7 +615,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           })}
 
           {/* System (hidden for teacher accounts: none of these tools apply) */}
-          {currentUser.role !== 'teacher' && currentUser.role !== 'student' && <div>
+          {currentUser.role !== 'teacher' && currentUser.role !== 'staff' && currentUser.role !== 'student' && <div>
             <div className={`nav-sec px-2 pb-1 text-[11px] font-semibold text-slate-400 ${language === 'km' ? 'font-khmer' : 'uppercase tracking-wider'}`}>
               {language === 'km' ? 'ប្រព័ន្ធ' : 'System'}
             </div>
@@ -653,7 +653,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               ).filter(({ key }) =>
                 key === 'settings' ? canOpenTab(currentUser.role, 'system_settings')
                 : key === 'backup' ? currentUser.role === 'admin' || currentUser.role === 'accountant'
-                : key === 'qr' ? currentUser.role !== 'teacher' && currentUser.role !== 'student'
+                : key === 'qr' ? currentUser.role !== 'teacher' && currentUser.role !== 'staff' && currentUser.role !== 'student'
                 : true
               ).map(({ key, icon: Icon, label, onClick, active }) => (
                 <button

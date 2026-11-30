@@ -144,7 +144,7 @@ function MainApp() {
   // Right after logging in, a teacher starts on Check In (their front page)
   const wasAuthenticated = useRef(isAuthenticated);
   useEffect(() => {
-    if (!wasAuthenticated.current && isAuthenticated && currentUser?.role === 'teacher') {
+    if (!wasAuthenticated.current && isAuthenticated && (currentUser?.role === 'teacher' || currentUser?.role === 'staff')) {
       setActiveTabState('teacher_checkin');
       window.history.replaceState(null, '', '#teacher_checkin');
     }
@@ -433,7 +433,15 @@ function MainApp() {
           aria-label="Mobile Navigation"
           className="lg:hidden print:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/80 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] px-2 py-1.5 flex items-center justify-around safe-bottom"
         >
-          {(currentUser.role === 'teacher'
+          {(currentUser.role === 'staff'
+            ? ([
+                { tab: 'work_calendar', label: 'ប្រតិទិន', Icon: CalendarDays },
+                { tab: 'my_attendance', label: 'វត្តមានខ្ញុំ', Icon: CheckCircle2 },
+                { tab: 'teacher_checkin', label: 'Check In', Icon: Clock, center: true },
+                { tab: 'work_plan', label: 'ការងារ', Icon: Users },
+                { tab: 'teacher_leave', label: 'សុំច្បាប់', Icon: Send },
+              ] as { tab: NavTab; label: string; Icon: any; center?: boolean }[])
+            : currentUser.role === 'teacher'
             ? ([
                 { tab: 'my_schedule', label: 'កាលវិភាគ', Icon: CalendarDays },
                 { tab: 'student_attendance', label: 'វត្តមានសិស្ស', Icon: CheckCircle2 },
