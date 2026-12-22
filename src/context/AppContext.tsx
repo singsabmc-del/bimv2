@@ -391,6 +391,7 @@ interface AppContextType {
   updateBusEnrollment: (id: string, updates: Partial<BusStudentEnrollment>) => void;
   removeBusEnrollment: (id: string) => boolean;
   busPayments: BusPaymentRecord[];
+  deleteBusPaymentTransaction: (idOrReceipt: string) => boolean;
   recordBusPayment: (
     enrollmentId: string,
     payment: {
@@ -3828,11 +3829,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteMaterialSaleTransaction = (id: string): boolean => {
-    if (!permissions.canDelete) {
-      alert(t('មានតែ Admin ទើបមានសិទ្ធិលុបប្រវត្តិលក់!', 'Permission Denied: Only Admin can delete sales history.'));
+    if (!permissions.canDelete && currentUser.role !== 'admin' && currentUser.role !== 'accountant' && currentUser.role !== 'cashier') {
+      alert(t('គ្មានសិទ្ធិលុបប្រវត្តិលក់!', 'Permission Denied: You do not have permission to delete sales history.'));
       return false;
     }
-    setMaterialSalesHistory((prev) => prev.filter((item) => item.id !== id));
+    setMaterialSalesHistory((prev) => prev.filter((item) => item.id !== id && item.receiptNo !== id));
     return true;
   };
 
@@ -4653,12 +4654,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteUniformSaleTransaction = (id: string): boolean => {
-    if (!permissions.canDelete) {
-      alert(t('មានតែ Admin ទើបមានសិទ្ធិលុបប្រវត្តិលក់!', 'Permission Denied: Only Admin can delete sales history.'));
+    if (!permissions.canDelete && currentUser.role !== 'admin' && currentUser.role !== 'accountant' && currentUser.role !== 'cashier') {
+      alert(t('គ្មានសិទ្ធិលុបប្រវត្តិលក់!', 'Permission Denied: You do not have permission to delete sales history.'));
       return false;
     }
     setUniformSalesHistory((prev) => {
-      const filtered = prev.filter((i) => i.id !== id);
+      const filtered = prev.filter((i) => i.id !== id && i.receiptNo !== id);
       setTimeout(() => syncUniformMatrixFromLedger(), 10);
       return filtered;
     });
@@ -5049,6 +5050,62 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
 
     return newPaymentRecord;
+  };
+
+  const deleteBusPaymentTransaction = (idOrReceipt: string): boolean => {
+    if (!permissions.canDelete && currentUser.role !== 'admin' && currentUser.role !== 'accountant' && currentUser.role !== 'cashier') {
+      alert(t('គ្មានសិទ្ធិលុបប្រវត្តិបង់ថ្លៃរថយន្ត!', 'Permission Denied: You do not have permission to delete bus payment records.'));
+      return false;
+    }
+
+    const matches = (p: BusPaymentRecord) =>
+      p.id === idOrReceipt || p.receiptNo === idOrReceipt || p.invoiceNo === idOrReceipt;
+
+    setBusPayments((prev) => {
+      const updated = prev.filter((p) => !matches(p));
+      try {
+        localStorage.setItem(`${STORAGE_PREFIX}_BUS_PAYMENTS`, JSON.stringify(updated));
+      } catch (e) {
+        console.error('Failed to save busPayments:', e);
+      }
+      return updated;
+    });
+
+    setBusEnrollments((prev) =>
+      prev.map((e) => {
+        const hist = e.paymentHistory || [];
+        const hadMatch =
+          hist.some(matches) || e.receiptNo === idOrReceipt;
+        if (!hadMatch) return e;
+        const remaining = hist.filter((p) => !matches(p));
+        if (remaining.length === 0) {
+          return {
+            ...e,
+            status: 'unpaid',
+            paidBy: '$ -' as any,
+            paymentDate: undefined,
+            receiptNo: undefined,
+            paidMonths: [],
+            paymentHistory: [],
+          };
+        }
+        const latest = remaining[0];
+        const remainingMonths = Array.from(
+          new Set(remaining.flatMap((p) => p.months || (p.month ? [p.month] : [])))
+        );
+        return {
+          ...e,
+          status: 'paid',
+          paidBy: latest.paidBy,
+          paymentDate: latest.paymentDate,
+          receiptNo: latest.receiptNo,
+          paidMonths: remainingMonths,
+          paymentHistory: remaining,
+        };
+      })
+    );
+
+    return true;
   };
 
   const recordBusAttendance = (
@@ -5640,6 +5697,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateBusEnrollment,
         removeBusEnrollment,
         busPayments,
+        deleteBusPaymentTransaction,
         recordBusPayment,
         busAttendance,
         recordBusAttendance,

@@ -64,6 +64,9 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
     selectedClassId,
     deleteStudentPaymentRecord,
     clearStudentsPaymentHistory,
+    deleteMaterialSaleTransaction,
+    deleteUniformSaleTransaction,
+    deleteBusPaymentTransaction,
     permissions,
     openInvoiceVerification,
   } = useApp();
@@ -1915,7 +1918,7 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
                 <div>
                   តើលោកអ្នកពិតជាចង់សម្អាតប្រវត្តិបង់ប្រាក់ទាំងអស់របស់សិស្សនេះមែនទេ?
                   <div className="mt-1 text-slate-500">
-                    ប្រវត្តិបង់ប្រាក់ទាំងអស់នឹងត្រូវបានសម្អាត ហើយស្ថានភាពបង់ខែបច្ចុប្បន្ននឹងត្រូវបានកំណត់ឡើងវិញជា Unpaid ($0)។ ឯកសារចុះឈ្មោះរបស់សិស្សនៅតែរក្សាទុកដដែល។
+                    ប្រវត្តិវិក្កយបត្រថ្លៃសិក្សា សម្ភារៈ/ឯកសណ្ឋាន និងរថយន្តសាលារបស់សិស្សនេះនឹងត្រូវបានសម្អាតទាំងអស់ ហើយស្ថានភាពបង់ថ្លៃសិក្សានឹងត្រូវកំណត់ជា Unpaid ($0)។ ឯកសារចុះឈ្មោះរបស់សិស្សនៅតែរក្សាទុកដដែល។
                   </div>
                 </div>
               )}
@@ -1932,17 +1935,52 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
               <button
                 type="button"
                 onClick={() => {
+                  const deleteInvoiceRecord = (rec: StudentFeePaymentItem) => {
+                    const key = rec.receiptNo || rec.invoiceNo || '';
+                    if (rec.itemType === 'uniform') {
+                      const matches = studentUniformPurchases.filter(
+                        (u) => u.receiptNo === rec.receiptNo || u.receiptNo === rec.invoiceNo || u.id === key
+                      );
+                      if (matches.length > 0) matches.forEach((u) => deleteUniformSaleTransaction(u.id));
+                      else if (key) deleteUniformSaleTransaction(key);
+                    } else if (rec.itemType === 'stationery') {
+                      const matches = studentMaterialPurchases.filter(
+                        (m) => m.receiptNo === rec.receiptNo || m.receiptNo === rec.invoiceNo || m.id === key
+                      );
+                      if (matches.length > 0) matches.forEach((m) => deleteMaterialSaleTransaction(m.id));
+                      else if (key) deleteMaterialSaleTransaction(key);
+                    } else if (rec.itemType === 'bus') {
+                      const matches = studentBusPayments.filter(
+                        (b) => b.receiptNo === rec.receiptNo || b.invoiceNo === rec.invoiceNo || b.receiptNo === rec.invoiceNo || b.id === key
+                      );
+                      if (matches.length > 0) matches.forEach((b) => deleteBusPaymentTransaction(b.id));
+                      else if (key) deleteBusPaymentTransaction(key);
+                    } else {
+                      deleteStudentPaymentRecord(targetClassId, student.id, key);
+                    }
+                  };
+
                   if (confirmModal.mode === 'single' && confirmModal.targetReceipt) {
                     const key = confirmModal.targetReceipt.receiptNo || confirmModal.targetReceipt.invoiceNo || '';
-                    deleteStudentPaymentRecord(targetClassId, student.id, key);
+                    deleteInvoiceRecord(confirmModal.targetReceipt);
                     setSelectedReceiptKeys((prev) => prev.filter((k) => k !== key));
                   } else if (confirmModal.mode === 'selected') {
                     selectedReceiptKeys.forEach((key) => {
-                      deleteStudentPaymentRecord(targetClassId, student.id, key);
+                      const rec = unifiedAllInvoices.find(
+                        (r) => (r.receiptNo || r.invoiceNo || '') === key
+                      );
+                      if (rec) {
+                        deleteInvoiceRecord(rec);
+                      } else {
+                        deleteStudentPaymentRecord(targetClassId, student.id, key);
+                      }
                     });
                     setSelectedReceiptKeys([]);
                   } else if (confirmModal.mode === 'all') {
                     clearStudentsPaymentHistory(targetClassId, [student.id], true);
+                    studentUniformPurchases.forEach((u) => deleteUniformSaleTransaction(u.id));
+                    studentMaterialPurchases.forEach((m) => deleteMaterialSaleTransaction(m.id));
+                    studentBusPayments.forEach((b) => deleteBusPaymentTransaction(b.id));
                     setSelectedReceiptKeys([]);
                   }
                   setConfirmModal(null);
