@@ -231,7 +231,7 @@ export const StudentPaymentHistoryView: React.FC = () => {
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-3" onClick={() => setOpen(null)}>
-          <div className="w-full max-w-5xl rounded-2xl bg-white p-4 shadow-2xl sm:p-6" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-7xl rounded-2xl bg-white p-4 shadow-2xl sm:p-6" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
                 <Receipt className="h-4 w-4 text-teal-700" /> {open.student.name} · {open.className}
