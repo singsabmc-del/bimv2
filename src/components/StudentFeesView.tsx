@@ -1592,7 +1592,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
 
             <div className="flex items-center gap-1.5 sm:gap-2">
 
-              {currentUser.role === 'admin' && (
+              {(currentUser.role === 'admin' || currentUser.role === 'accountant' || currentUser.role === 'cashier') && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1601,7 +1601,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                     setIsClearHistoryModalOpen(true);
                   }}
                   className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 hover:text-rose-800 rounded-xl border border-rose-300 transition-colors text-xs font-bold font-khmer shadow-2xs cursor-pointer"
-                  title="សម្អាតប្រវត្តិបង់ប្រាក់តាមជ្រើសរើស ឬ ទាំងអស់ (សិទ្ធិសម្រាប់តែ Admin)"
+                  title="សម្អាតប្រវត្តិបង់ប្រាក់តាមជ្រើសរើស ឬ ទាំងអស់"
                 >
                   <RotateCcw className="w-4 h-4 text-rose-600 shrink-0" />
                   <span className="hidden sm:inline">{t('សម្អាតប្រវត្តិបង់ប្រាក់', 'Clear History')}</span>
@@ -1869,7 +1869,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
             >
               <span>⬇️ CSV ({selectedStudentIds.length})</span>
             </button>
-            {currentUser.role === 'admin' && (<>
+            {(currentUser.role === 'admin' || currentUser.role === 'accountant' || currentUser.role === 'cashier') && (<>
             <button
               type="button"
               onClick={() => {
@@ -3118,7 +3118,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
       {/* STUDENT DETAILS & INVOICE HISTORY TABLE MODAL */}
       {isDetailsModalOpen && selectedStudentForDetails && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-7xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 text-xs my-auto animate-in fade-in zoom-in-95 duration-200 max-h-[95vh] overflow-y-auto space-y-4">
+          <div className="bg-white rounded-2xl max-w-[96vw] 2xl:max-w-[1480px] w-full p-4 sm:p-5 shadow-2xl border border-slate-200 text-xs my-auto animate-in fade-in zoom-in-95 duration-200 max-h-[95vh] overflow-y-auto space-y-4">
             {/* Modal Header */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-3">
@@ -3178,8 +3178,8 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
       {studentToolModals}
       {bulkPayModal}
 
-      {/* Clear Payment History Modal (សម្អាតប្រវត្តិបង់ប្រាក់តាមជ្រើសរើស ឬ ទាំងអស់ - Admin Only) */}
-      {isClearHistoryModalOpen && currentUser.role === 'admin' && (
+      {/* Clear Payment History Modal (សម្អាតប្រវត្តិបង់ប្រាក់តាមជ្រើសរើស ឬ ទាំងអស់) */}
+      {isClearHistoryModalOpen && (currentUser.role === 'admin' || currentUser.role === 'accountant' || currentUser.role === 'cashier') && (
         <div className="fixed inset-0 z-60 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150 font-khmer">
             {/* Header */}

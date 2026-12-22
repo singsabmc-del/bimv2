@@ -517,7 +517,7 @@ export const OfficialClassRosterView: React.FC = () => {
     <div className="space-y-6">
       {payHistoryStudent && (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-3 no-print" onClick={() => setPayHistoryStudent(null)}>
-          <div className="w-full max-w-7xl rounded-2xl bg-white p-4 shadow-2xl sm:p-6" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-[96vw] 2xl:max-w-[1480px] rounded-2xl bg-white p-4 shadow-2xl sm:p-5" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <div className="font-khmer text-sm font-bold text-slate-900">ប្រវត្តិបង់ប្រាក់ · {payHistoryStudent.name}</div>
               <button onClick={() => setPayHistoryStudent(null)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"><X className="h-5 w-5" /></button>

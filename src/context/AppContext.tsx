@@ -2666,12 +2666,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteStudentPaymentRecord = (classId: string, studentId: number, receiptNo: string): boolean => {
-    if (currentUser.role !== 'admin') {
-      alert(t('មានតែគណនី Admin ទើបមានសិទ្ធិលុបប្រវត្តិវិក្កយបត្រ!', 'Permission Denied: Only Admin accounts can delete payment records.'));
+    if (currentUser.role !== 'admin' && currentUser.role !== 'accountant' && currentUser.role !== 'cashier') {
+      alert(t('គ្មានសិទ្ធិលុបប្រវត្តិវិក្កយបត្រ!', 'Permission Denied: You do not have permission to delete payment records.'));
       return false;
     }
 
-    let deleted = false;
+    const clsSnapshot = classData[classId];
+    if (!clsSnapshot) return false;
+
+    const targetSt = clsSnapshot.students.find((s) => s.id === studentId);
+    if (!targetSt) return false;
+
+    const snapHistory = targetSt.feeHistory || [];
+    const snapFiltered = snapHistory.filter(
+      (r) => r.receiptNo !== receiptNo && r.invoiceNo !== receiptNo
+    );
+    const isFallbackReceipt =
+      snapHistory.length === 0 &&
+      targetSt.cash > 0 &&
+      (receiptNo.startsWith('REC-') || receiptNo.startsWith('INV-'));
+
+    const deleted = snapFiltered.length !== snapHistory.length || isFallbackReceipt;
+    if (!deleted) return false;
+
     setClassData((prev) => {
       const cls = prev[classId];
       if (!cls) return prev;
@@ -2683,10 +2700,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const newHistory = currentHistory.filter(
           (r) => r.receiptNo !== receiptNo && r.invoiceNo !== receiptNo
         );
-
-        if (newHistory.length !== currentHistory.length) {
-          deleted = true;
-        }
 
         if (newHistory.length === 0) {
           return {
@@ -2711,8 +2724,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           };
         }
       });
-
-      if (!deleted) return prev;
 
       const { summaryRows, totalCollected, totalExpected, rate } = recomputeClassSummary(updatedStudents, cls?.fullFeeUSD);
       return {
@@ -2755,7 +2766,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
     }
 
-    return deleted;
+    return true;
   };
 
   const clearStudentsPaymentHistory = (
@@ -2774,7 +2785,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const studentIdSet = new Set(studentIds);
-    let count = 0;
+    const count = cls.students.filter((st) => studentIdSet.has(st.id)).length;
 
     setClassData((prev) => {
       const currentCls = prev[classId];
@@ -2782,7 +2793,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const updatedStudents = currentCls.students.map((st) => {
         if (!studentIdSet.has(st.id)) return st;
-        count++;
         return {
           ...st,
           feeHistory: [],
@@ -2843,7 +2853,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { success: false, clearedCount: 0 };
     }
 
-    let totalStudentsCleared = 0;
+    const targetIdsSnapshot = classId && classId !== 'all' ? [classId] : Object.keys(classData);
+    const totalStudentsCleared = targetIdsSnapshot.reduce(
+      (sum, cid) => sum + (classData[cid]?.students?.length || 0),
+      0
+    );
 
     setClassData((prev) => {
       const nextClassData = { ...prev };
@@ -2853,19 +2867,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const cls = nextClassData[cid];
         if (!cls) return;
 
-        const updatedStudents = cls.students.map((st) => {
-          totalStudentsCleared++;
-          return {
-            ...st,
-            feeHistory: [],
-            ...(resetActiveStatus ? {
-              cash: 0,
-              paidBy: '$ -' as const,
-              paymentDate: '',
-              feesGroup: 'Unpaid',
-            } : {}),
-          };
-        });
+        const updatedStudents = cls.students.map((st) => ({
+          ...st,
+          feeHistory: [],
+          ...(resetActiveStatus ? {
+            cash: 0,
+            paidBy: '$ -' as const,
+            paymentDate: '',
+            feesGroup: 'Unpaid',
+          } : {}),
+        }));
 
         const { summaryRows, totalCollected, totalExpected, rate } = recomputeClassSummary(updatedStudents, cls?.fullFeeUSD);
         nextClassData[cid] = {

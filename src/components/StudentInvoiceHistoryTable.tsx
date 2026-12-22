@@ -44,7 +44,7 @@ interface StudentInvoiceHistoryTableProps {
 }
 
 export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProps> = ({
-  student,
+  student: initialStudent,
   className,
   showTitle = true,
   onOpenQuickPay,
@@ -68,6 +68,11 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
     openInvoiceVerification,
   } = useApp();
 
+  const canManagePayments =
+    currentUser.role === 'admin' ||
+    currentUser.role === 'accountant' ||
+    currentUser.role === 'cashier';
+
   // Selection & Confirmation for deletion
   const [selectedReceiptKeys, setSelectedReceiptKeys] = useState<string[]>([]);
   const [confirmModal, setConfirmModal] = useState<{
@@ -77,11 +82,24 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
   } | null>(null);
 
   const targetClassId = useMemo(() => {
-    const found = Object.keys(classData).find(
-      (cid) => classData[cid].className === className || classData[cid].students.some((s) => s.id === student.id)
+    const classIds = Object.keys(classData);
+    const byIdAndCode = classIds.find((cid) =>
+      classData[cid].students.some(
+        (s) => s.id === initialStudent.id && (!initialStudent.studentCode || s.studentCode === initialStudent.studentCode)
+      )
     );
-    return found || selectedClassId;
-  }, [classData, className, student.id, selectedClassId]);
+    if (byIdAndCode) return byIdAndCode;
+    const byId = classIds.find((cid) => classData[cid].students.some((s) => s.id === initialStudent.id));
+    if (byId) return byId;
+    const byName = classIds.find((cid) => classData[cid].className === className);
+    return byName || selectedClassId;
+  }, [classData, className, initialStudent.id, initialStudent.studentCode, selectedClassId]);
+
+  // Always read the live student record from classData so clearing/deleting updates modals immediately
+  const student = useMemo(() => {
+    const cls = classData[targetClassId];
+    return cls?.students.find((s) => s.id === initialStudent.id) || initialStudent;
+  }, [classData, targetClassId, initialStudent]);
 
   // Active Main Sub-Tab
   const [activeTab, setActiveTab] = useState<'all' | 'tuition' | 'materials' | 'bus'>(defaultTab);
@@ -108,7 +126,7 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
     if (student.feeHistory && student.feeHistory.length > 0) {
       return student.feeHistory;
     }
-    if (student.cash > 0 || student.feesGroup) {
+    if (student.cash > 0) {
       return [
         {
           receiptNo: `REC-2026-10-${student.id.toString().padStart(3, '0')}`,
@@ -116,14 +134,14 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
           month: student.feesGroup || 'October 2026',
           months: [student.feesGroup || 'October 2026'],
           monthsCount: 1,
-          feePerMonthUSD: student.cash || 12.5,
+          feePerMonthUSD: student.cash,
           discountUSD: 0,
           date: student.paymentDate || new Date().toISOString().slice(0, 10),
-          amountUSD: student.cash || 12.5,
-          amountKHR: Math.round((student.cash || 12.5) * settings.exchangeRate),
-          paidBy: student.paidBy !== '$ -' ? student.paidBy : 'ABA',
+          amountUSD: student.cash,
+          amountKHR: Math.round(student.cash * settings.exchangeRate),
+          paidBy: student.paidBy !== '$ -' ? student.paidBy : 'Cash',
           recordedBy: settings.accountantName || 'ប្រាជ្ញ ស៊ីដា',
-          status: student.cash > 0 ? 'paid' : 'pending',
+          status: 'paid',
           itemType: 'tuition',
           description: `ថ្លៃសិក្សាប្រចាំ ${student.feesGroup || 'ខែតុលា'}`,
           note: `ទូទាត់សម្រាប់សិស្ស ${student.name}`,
@@ -412,42 +430,42 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
     switch (type) {
       case 'tuition':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200 font-khmer">
-            <GraduationCap className="w-3 h-3 text-blue-600" />
-            <span>ថ្លៃសិក្សា (Tuition)</span>
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-blue-50 text-blue-800 border border-blue-200 font-khmer leading-tight">
+            <GraduationCap className="w-2.5 h-2.5 text-blue-600 shrink-0" />
+            <span>ថ្លៃសិក្សា</span>
           </span>
         );
       case 'uniform':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-800 border border-purple-200 font-khmer">
-            <ShoppingBag className="w-3 h-3 text-purple-600" />
-            <span>ឯកសណ្ឋាន (Uniform)</span>
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-purple-50 text-purple-800 border border-purple-200 font-khmer leading-tight">
+            <ShoppingBag className="w-2.5 h-2.5 text-purple-600 shrink-0" />
+            <span>ឯកសណ្ឋាន</span>
           </span>
         );
       case 'stationery':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-900 border border-amber-200 font-khmer">
-            <BookOpen className="w-3 h-3 text-amber-700" />
-            <span>សម្ភារសិក្សា (Stationery)</span>
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-amber-50 text-amber-900 border border-amber-200 font-khmer leading-tight">
+            <BookOpen className="w-2.5 h-2.5 text-amber-700 shrink-0" />
+            <span>សម្ភារៈ</span>
           </span>
         );
       case 'admission':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 font-khmer">
-            <User className="w-3 h-3 text-emerald-600" />
-            <span>ចុះឈ្មោះចូលរៀន (Admission)</span>
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 font-khmer leading-tight">
+            <User className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
+            <span>ចុះឈ្មោះ</span>
           </span>
         );
       case 'bus':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-800 border border-sky-200 font-khmer">
-            <Bus className="w-3 h-3 text-sky-600" />
-            <span>សេវាឡានក្រុង (Bus)</span>
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-sky-50 text-sky-800 border border-sky-200 font-khmer leading-tight">
+            <Bus className="w-2.5 h-2.5 text-sky-600 shrink-0" />
+            <span>ឡានសាលា</span>
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 font-khmer">
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-slate-100 text-slate-700 font-khmer">
             <span>ទូទៅ</span>
           </span>
         );
@@ -458,27 +476,27 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
   const getMethodBadge = (method: string) => {
     if (method === 'ABA') {
       return (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-md font-mono font-bold text-[10px] bg-sky-100 text-sky-900 border border-sky-200">
-          ABA Pay
+        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md font-mono font-bold text-[9.5px] bg-sky-100 text-sky-900 border border-sky-200 leading-tight">
+          ABA
         </span>
       );
     }
     if (method === 'AC') {
       return (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-md font-mono font-bold text-[10px] bg-blue-100 text-blue-900 border border-blue-200">
-          ACLEDA
+        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md font-mono font-bold text-[9.5px] bg-blue-100 text-blue-900 border border-blue-200 leading-tight">
+          AC
         </span>
       );
     }
     if (method === 'Cash') {
       return (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-md font-mono font-bold text-[10px] bg-emerald-100 text-emerald-900 border border-emerald-200">
-          Cash ($ / ៛)
+        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md font-mono font-bold text-[9.5px] bg-emerald-100 text-emerald-900 border border-emerald-200 leading-tight">
+          Cash
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center px-1.5 py-0.5 rounded font-mono text-[10px] bg-slate-100 text-slate-500">
+      <span className="inline-flex items-center px-1.5 py-0.5 rounded font-mono text-[9.5px] bg-slate-100 text-slate-500">
         {method}
       </span>
     );
@@ -489,34 +507,34 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
     switch (status) {
       case 'paid':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 font-khmer">
-            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-            <span>បានបង់រួច</span>
+          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 font-khmer leading-tight">
+            <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
+            <span>បានបង់</span>
           </span>
         );
       case 'prepaid':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 font-khmer">
-            <Layers className="w-3 h-3 text-indigo-600" />
+          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 font-khmer leading-tight">
+            <Layers className="w-2.5 h-2.5 text-indigo-600 shrink-0" />
             <span>បង់មុន</span>
           </span>
         );
       case 'pending':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-900 border border-amber-200 font-khmer">
-            <Clock className="w-3 h-3 text-amber-600" />
-            <span>រង់ចាំទូទាត់</span>
+          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-amber-50 text-amber-900 border border-amber-200 font-khmer leading-tight">
+            <Clock className="w-2.5 h-2.5 text-amber-600 shrink-0" />
+            <span>រង់ចាំ</span>
           </span>
         );
       case 'waived':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 font-khmer">
+          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-slate-100 text-slate-600 font-khmer leading-tight">
             <span>លើកលែង</span>
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] bg-slate-100 text-slate-700">
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9.5px] bg-slate-100 text-slate-700">
             {status}
           </span>
         );
@@ -867,8 +885,8 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
             )}
           </div>
 
-          {/* Batch Actions & Clear Payment History Toolbar (Admin Only) */}
-          {currentUser.role === 'admin' && (
+          {/* Batch Actions & Clear Payment History Toolbar */}
+          {canManagePayments && (
             <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
               <div className="flex items-center gap-2">
                 <label className="flex items-center gap-1.5 cursor-pointer text-xs font-khmer text-slate-700 select-none">
@@ -918,7 +936,7 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
                   type="button"
                   onClick={() => setConfirmModal({ isOpen: true, mode: 'all' })}
                   className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-rose-300 hover:bg-rose-50 text-rose-700 rounded-lg text-xs font-bold font-khmer transition-all shadow-2xs"
-                  title="សម្អាតប្រវត្តិបង់ប្រាក់ទាំងអស់របស់សិស្សនេះ (Admin Only)"
+                  title="សម្អាតប្រវត្តិបង់ប្រាក់ថ្លៃសិក្សាទាំងអស់របស់សិស្សនេះ"
                 >
                   <RotateCcw className="w-3.5 h-3.5 text-rose-600" />
                   <span>សម្អាតប្រវត្តិទាំងអស់ (Clear All)</span>
@@ -929,12 +947,27 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
 
           {/* Formatted Invoices Table */}
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
-            <div className="overflow-x-auto w-full">
-              <table className="w-full text-xs text-left border-collapse">
+            <div className="w-full overflow-x-auto lg:overflow-x-visible">
+              <table className="w-full table-fixed text-[11px] text-left border-collapse">
+                <colgroup>
+                  {canManagePayments && <col className="w-[3%]" />}
+                  <col className="w-[3.5%]" />
+                  <col className="w-[8%]" />
+                  <col className={canManagePayments ? 'w-[12%]' : 'w-[13%]'} />
+                  <col className={canManagePayments ? 'w-[15%]' : 'w-[16%]'} />
+                  <col className="w-[8%]" />
+                  <col className="w-[6.5%]" />
+                  <col className="w-[7.5%]" />
+                  <col className="w-[5.5%]" />
+                  <col className="w-[7.5%]" />
+                  <col className="w-[6.5%]" />
+                  <col className={canManagePayments ? 'w-[8%]' : 'w-[9%]'} />
+                  <col className="w-[9%]" />
+                </colgroup>
                 <thead>
-                  <tr className="bg-amber-400 text-slate-900 font-bold border-b border-amber-500 font-khmer select-none">
-                    {currentUser.role === 'admin' && (
-                      <th className="py-2.5 px-2 border-r border-amber-500 text-center w-9">
+                  <tr className="bg-amber-400 text-slate-900 font-bold border-b border-amber-500 font-khmer select-none leading-tight">
+                    {canManagePayments && (
+                      <th className="py-2 px-1 border-r border-amber-500 text-center">
                         <input
                           type="checkbox"
                           checked={filteredInvoices.length > 0 && selectedReceiptKeys.length === filteredInvoices.length}
@@ -945,29 +978,29 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
                               setSelectedReceiptKeys(filteredInvoices.map((r) => r.receiptNo || r.invoiceNo || ''));
                             }
                           }}
-                          className="w-4 h-4 rounded text-indigo-600 border-slate-300 focus:ring-indigo-500 cursor-pointer"
+                          className="w-3.5 h-3.5 rounded text-indigo-600 border-slate-300 focus:ring-indigo-500 cursor-pointer"
                           title="ជ្រើសរើសទាំងអស់"
                         />
                       </th>
                     )}
-                    <th className="py-2.5 px-3 border-r border-amber-500 text-center w-10">ល.រ</th>
-                    <th className="py-2.5 px-3 border-r border-amber-500 whitespace-nowrap">កាលបរិច្ឆេទ</th>
-                    <th className="py-2.5 px-3 border-r border-amber-500 whitespace-nowrap">លេខវិក្កយបត្រ / បង្កាន់ដៃ</th>
-                    <th className="py-2.5 px-3 border-r border-amber-500">ប្រភេទ & បរិយាយ</th>
-                    <th className="py-2.5 px-3 border-r border-amber-500 text-center whitespace-nowrap">រយៈពេល / ខែ</th>
-                    <th className="py-2.5 px-3 border-r border-amber-500 text-right whitespace-nowrap">ទឹកប្រាក់ ($)</th>
-                    <th className="py-2.5 px-3 border-r border-amber-500 text-right whitespace-nowrap">ប្រាក់រៀល (៛)</th>
-                    <th className="py-2.5 px-3 border-r border-amber-500 text-center whitespace-nowrap">វិធីទូទាត់</th>
-                    <th className="py-2.5 px-3 border-r border-amber-500 whitespace-nowrap">បេឡាធិការ</th>
-                    <th className="py-2.5 px-3 border-r border-amber-500 text-center whitespace-nowrap">ស្ថានភាព</th>
-                    <th className="py-2.5 px-3 border-r border-amber-500">កំណត់ចំណាំ</th>
-                    <th className="py-2.5 px-3 text-center no-print whitespace-nowrap">សកម្មភាព</th>
+                    <th className="py-2 px-1 border-r border-amber-500 text-center">ល.រ</th>
+                    <th className="py-2 px-1.5 border-r border-amber-500">កាលបរិច្ឆេទ</th>
+                    <th className="py-2 px-1.5 border-r border-amber-500">វិក្កយបត្រ / បង្កាន់ដៃ</th>
+                    <th className="py-2 px-1.5 border-r border-amber-500">ប្រភេទ & បរិយាយ</th>
+                    <th className="py-2 px-1 border-r border-amber-500 text-center">រយៈពេល / ខែ</th>
+                    <th className="py-2 px-1.5 border-r border-amber-500 text-right">ទឹកប្រាក់ ($)</th>
+                    <th className="py-2 px-1.5 border-r border-amber-500 text-right">ប្រាក់រៀល (៛)</th>
+                    <th className="py-2 px-1 border-r border-amber-500 text-center">វិធីបង់</th>
+                    <th className="py-2 px-1.5 border-r border-amber-500">បេឡាធិការ</th>
+                    <th className="py-2 px-1 border-r border-amber-500 text-center">ស្ថានភាព</th>
+                    <th className="py-2 px-1.5 border-r border-amber-500">កំណត់ចំណាំ</th>
+                    <th className="py-2 px-1 text-center no-print">សកម្មភាព</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
                   {filteredInvoices.length === 0 ? (
                     <tr>
-                      <td colSpan={currentUser.role === 'admin' ? 13 : 12} className="py-10 text-center text-slate-400 font-khmer">
+                      <td colSpan={canManagePayments ? 13 : 12} className="py-10 text-center text-slate-400 font-khmer">
                         <Receipt className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                         <div>មិនមានទិន្នន័យវិក្កយបត្រត្រូវនឹងការស្វែងរកឡើយ</div>
                       </td>
@@ -983,8 +1016,8 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
                           key={key}
                           className={`transition-colors ${isSelected ? 'bg-amber-100/70' : 'hover:bg-amber-50/40'}`}
                         >
-                          {currentUser.role === 'admin' && (
-                            <td className="py-2.5 px-2 border-r border-slate-200 text-center">
+                          {canManagePayments && (
+                            <td className="py-2 px-1 border-r border-slate-200 text-center">
                               <input
                                 type="checkbox"
                                 checked={isSelected}
@@ -993,78 +1026,74 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
                                     prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
                                   );
                                 }}
-                                className="w-4 h-4 rounded text-indigo-600 border-slate-300 focus:ring-indigo-500 cursor-pointer"
+                                className="w-3.5 h-3.5 rounded text-indigo-600 border-slate-300 focus:ring-indigo-500 cursor-pointer"
                               />
                             </td>
                           )}
-                          <td className="py-2.5 px-3 border-r border-slate-200 text-center font-mono text-slate-500 font-medium">
+                          <td className="py-2 px-1 border-r border-slate-200 text-center font-mono text-slate-500 font-medium">
                             {index + 1}
                           </td>
-                          <td className="py-2.5 px-3 border-r border-slate-200 font-mono text-slate-800 whitespace-nowrap">
-                            <div className="flex items-center gap-1.5">
-                              <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                              <span>{rec.date}</span>
-                            </div>
+                          <td className="py-2 px-1.5 border-r border-slate-200 font-mono text-[10.5px] text-slate-800 break-words">
+                            {rec.date}
                           </td>
-                          <td className="py-2.5 px-3 border-r border-slate-200 font-mono whitespace-nowrap">
-                            <div className="font-bold text-slate-900">
+                          <td className="py-2 px-1.5 border-r border-slate-200 font-mono break-all leading-tight">
+                            <div className="font-bold text-slate-900 text-[10.5px]">
                               {rec.invoiceNo || rec.receiptNo}
                             </div>
                             {rec.invoiceNo && rec.receiptNo && rec.invoiceNo !== rec.receiptNo && (
-                              <div className="text-[10px] text-slate-400">
+                              <div className="text-[9.5px] text-slate-400">
                                 Rec: {rec.receiptNo}
                               </div>
                             )}
                           </td>
-                          <td className="py-2.5 px-3 border-r border-slate-200 font-khmer">
+                          <td className="py-2 px-1.5 border-r border-slate-200 font-khmer break-words leading-tight">
                             <div className="space-y-1">
                               <div>{getCategoryBadge(rec)}</div>
-                              <div className="font-semibold text-slate-900 text-xs">
+                              <div className="font-semibold text-slate-900 text-[11px]">
                                 {rec.description || `ថ្លៃសិក្សា ${rec.month}`}
                               </div>
                             </div>
                           </td>
-                          <td className="py-2.5 px-3 border-r border-slate-200 text-center font-khmer whitespace-nowrap">
+                          <td className="py-2 px-1 border-r border-slate-200 text-center font-khmer break-words leading-tight">
                             {rec.months && rec.months.length > 0 ? (
                               <div>
-                                <span className="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded text-[11px]">
+                                <span className="font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded text-[10px]">
                                   {rec.months.length} ខែ
                                 </span>
-                                <div className="text-[10px] text-slate-500 font-mono mt-0.5 max-w-[140px] truncate" title={rec.months.join(', ')}>
+                                <div className="text-[9.5px] text-slate-500 font-mono mt-0.5 break-words" title={rec.months.join(', ')}>
                                   {rec.months.join(', ')}
                                 </div>
                               </div>
                             ) : (
-                              <span className="font-medium text-slate-700 font-mono">{rec.month}</span>
+                              <span className="font-medium text-slate-700 font-mono text-[10.5px]">{rec.month}</span>
                             )}
                           </td>
-                          <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-extrabold text-slate-900 whitespace-nowrap">
+                          <td className="py-2 px-1.5 border-r border-slate-200 text-right font-mono font-extrabold text-slate-900">
                             ${rec.amountUSD.toFixed(2)}
                           </td>
-                          <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono text-slate-700 whitespace-nowrap">
+                          <td className="py-2 px-1.5 border-r border-slate-200 text-right font-mono text-slate-700 text-[10.5px]">
                             {amountKHR.toLocaleString()} ៛
                           </td>
-                          <td className="py-2.5 px-3 border-r border-slate-200 text-center whitespace-nowrap">
+                          <td className="py-2 px-1 border-r border-slate-200 text-center">
                             {getMethodBadge(rec.paidBy)}
                           </td>
-                          <td className="py-2.5 px-3 border-r border-slate-200 font-khmer text-slate-700 whitespace-nowrap">
+                          <td className="py-2 px-1.5 border-r border-slate-200 font-khmer text-slate-700 break-words leading-tight">
                             {rec.recordedBy || settings.accountantName}
                           </td>
-                          <td className="py-2.5 px-3 border-r border-slate-200 text-center whitespace-nowrap">
+                          <td className="py-2 px-1 border-r border-slate-200 text-center">
                             {getStatusBadge(rec.status)}
                           </td>
-                          <td className="py-2.5 px-3 border-r border-slate-200 font-khmer text-slate-600 text-[11px] max-w-[160px] truncate" title={rec.note || ''}>
+                          <td className="py-2 px-1.5 border-r border-slate-200 font-khmer text-slate-600 text-[10px] break-words leading-tight" title={rec.note || ''}>
                             {rec.note || '-'}
                           </td>
-                          <td className="py-2.5 px-3 text-center no-print whitespace-nowrap">
-                            <div className="flex items-center justify-center gap-1">
+                          <td className="py-2 px-1 text-center no-print">
+                            <div className="flex flex-wrap items-center justify-center gap-0.5">
                               <button
                                 onClick={() => setSelectedInvoice(rec)}
-                                className="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-md font-bold text-[10px] font-khmer flex items-center gap-1 transition-all"
+                                className="p-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-md font-bold text-[10px] font-khmer transition-all"
                                 title="មើល & បោះពុម្ពវិក្កយបត្រ"
                               >
-                                <Receipt className="w-3 h-3 text-indigo-600" />
-                                <span>វិក្កយបត្រ</span>
+                                <Receipt className="w-3.5 h-3.5 text-indigo-600" />
                               </button>
                               <button
                                 onClick={() => openInvoiceVerification(rec.invoiceNo || rec.receiptNo, student.studentCode)}
@@ -1080,11 +1109,11 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
                               >
                                 <Send className="w-3.5 h-3.5" />
                               </button>
-                              {currentUser.role === 'admin' && (
+                              {canManagePayments && (
                                 <button
                                   onClick={() => setConfirmModal({ isOpen: true, mode: 'single', targetReceipt: rec })}
                                   className="p-1 text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded-md transition-colors"
-                                  title="លុបវិក្កយបត្រនេះ (Admin Only)"
+                                  title="លុបវិក្កយបត្រនេះ"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -1098,16 +1127,16 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
                 </tbody>
                 <tfoot>
                   <tr className="bg-amber-300 font-bold text-slate-900 border-t-2 border-amber-500 font-khmer">
-                    <td colSpan={currentUser.role === 'admin' ? 6 : 5} className="py-2.5 px-4 text-right border-r border-amber-400 uppercase tracking-wide">
+                    <td colSpan={canManagePayments ? 6 : 5} className="py-2 px-3 text-right border-r border-amber-400 uppercase tracking-wide">
                       សរុបទឹកប្រាក់វិក្កយបត្រ (Grand Total):
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-black text-slate-950 border-r border-amber-400 text-sm whitespace-nowrap">
+                    <td className="py-2 px-1.5 text-right font-mono font-black text-slate-950 border-r border-amber-400 text-xs">
                       ${totalInvoicesUSD.toFixed(2)}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-black text-slate-950 border-r border-amber-400 whitespace-nowrap">
+                    <td className="py-2 px-1.5 text-right font-mono font-black text-slate-950 border-r border-amber-400 text-[10.5px]">
                       {totalInvoicesKHR.toLocaleString()} ៛
                     </td>
-                    <td colSpan={5} className="py-2.5 px-4 text-left font-mono text-[11px] text-slate-700">
+                    <td colSpan={5} className="py-2 px-3 text-left font-mono text-[11px] text-slate-700">
                       ចំនួន {filteredInvoices.length} វិក្កយបត្រ
                     </td>
                   </tr>
@@ -1207,23 +1236,38 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
 
           {/* Materials & Uniform History Table */}
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
-            <div className="overflow-x-auto w-full">
-              <table className="w-full text-xs text-left border-collapse">
+            <div className="w-full overflow-x-auto lg:overflow-x-visible">
+              <table className="w-full table-fixed text-[11px] text-left border-collapse">
+                <colgroup>
+                  <col className="w-[3.5%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[10.5%]" />
+                  <col className="w-[8.5%]" />
+                  <col className="w-[15%]" />
+                  <col className="w-[5.5%]" />
+                  <col className="w-[5%]" />
+                  <col className="w-[7.5%]" />
+                  <col className="w-[7.5%]" />
+                  <col className="w-[6.5%]" />
+                  <col className="w-[6%]" />
+                  <col className="w-[8.5%]" />
+                  <col className="w-[8%]" />
+                </colgroup>
                 <thead>
-                  <tr className="bg-purple-600 text-white font-bold border-b border-purple-700 font-khmer">
-                    <th className="py-2.5 px-3 border-r border-purple-500 text-center w-10">ល.រ</th>
-                    <th className="py-2.5 px-3 border-r border-purple-500 whitespace-nowrap">កាលបរិច្ឆេទ</th>
-                    <th className="py-2.5 px-3 border-r border-purple-500 whitespace-nowrap">លេខបង្កាន់ដៃ</th>
-                    <th className="py-2.5 px-3 border-r border-purple-500">ប្រភេទ</th>
-                    <th className="py-2.5 px-3 border-r border-purple-500">មុខទំនិញ / សម្ភារៈ</th>
-                    <th className="py-2.5 px-3 border-r border-purple-500 text-center whitespace-nowrap">ទំហំ / Size</th>
-                    <th className="py-2.5 px-3 border-r border-purple-500 text-center whitespace-nowrap">បរិមាណ</th>
-                    <th className="py-2.5 px-3 border-r border-purple-500 text-right whitespace-nowrap">តម្លៃរាយ (៛)</th>
-                    <th className="py-2.5 px-3 border-r border-purple-500 text-right whitespace-nowrap">សរុប (៛)</th>
-                    <th className="py-2.5 px-3 border-r border-purple-500 text-right whitespace-nowrap">សមមូល ($)</th>
-                    <th className="py-2.5 px-3 border-r border-purple-500 text-center whitespace-nowrap">វិធីទូទាត់</th>
-                    <th className="py-2.5 px-3 border-r border-purple-500 whitespace-nowrap">អ្នកកត់ត្រា</th>
-                    <th className="py-2.5 px-3 text-center no-print whitespace-nowrap">សកម្មភាព</th>
+                  <tr className="bg-purple-600 text-white font-bold border-b border-purple-700 font-khmer leading-tight">
+                    <th className="py-2 px-1 border-r border-purple-500 text-center">ល.រ</th>
+                    <th className="py-2 px-1.5 border-r border-purple-500">កាលបរិច្ឆេទ</th>
+                    <th className="py-2 px-1.5 border-r border-purple-500">លេខបង្កាន់ដៃ</th>
+                    <th className="py-2 px-1.5 border-r border-purple-500">ប្រភេទ</th>
+                    <th className="py-2 px-1.5 border-r border-purple-500">មុខទំនិញ / សម្ភារៈ</th>
+                    <th className="py-2 px-1 border-r border-purple-500 text-center">ទំហំ</th>
+                    <th className="py-2 px-1 border-r border-purple-500 text-center">ចំនួន</th>
+                    <th className="py-2 px-1.5 border-r border-purple-500 text-right">តម្លៃរាយ (៛)</th>
+                    <th className="py-2 px-1.5 border-r border-purple-500 text-right">សរុប (៛)</th>
+                    <th className="py-2 px-1.5 border-r border-purple-500 text-right">សមមូល ($)</th>
+                    <th className="py-2 px-1 border-r border-purple-500 text-center">វិធីបង់</th>
+                    <th className="py-2 px-1.5 border-r border-purple-500">អ្នកកត់ត្រា</th>
+                    <th className="py-2 px-1 text-center no-print">សកម្មភាព</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
@@ -1237,17 +1281,17 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
                   ) : (
                     filteredMaterials.map((item, index) => (
                       <tr key={item.id || index} className="hover:bg-purple-50/40 transition-colors">
-                        <td className="py-2.5 px-3 border-r border-slate-200 text-center font-mono text-slate-500 font-medium">
+                        <td className="py-2 px-1 border-r border-slate-200 text-center font-mono text-slate-500 font-medium">
                           {index + 1}
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 font-mono text-slate-800 whitespace-nowrap">
+                        <td className="py-2 px-1.5 border-r border-slate-200 font-mono text-[10.5px] text-slate-800 break-words">
                           {item.date}
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 font-mono font-bold text-slate-900 whitespace-nowrap">
+                        <td className="py-2 px-1.5 border-r border-slate-200 font-mono font-bold text-[10.5px] text-slate-900 break-all">
                           {item.receiptNo}
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 font-khmer">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        <td className="py-2 px-1.5 border-r border-slate-200 font-khmer break-words">
+                          <span className={`inline-block px-1.5 py-0.5 rounded-full text-[9.5px] font-bold leading-tight ${
                             item.category === 'uniform'
                               ? 'bg-purple-100 text-purple-800'
                               : item.category === 'books'
@@ -1257,37 +1301,37 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
                             {item.categoryLabel}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 font-khmer font-bold text-slate-900">
+                        <td className="py-2 px-1.5 border-r border-slate-200 font-khmer font-bold text-slate-900 break-words leading-tight">
                           {item.name}
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 text-center font-mono font-semibold text-slate-700 whitespace-nowrap">
+                        <td className="py-2 px-1 border-r border-slate-200 text-center font-mono font-semibold text-slate-700">
                           {item.size ? (
-                            <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-bold">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 font-bold text-[10px]">
                               {item.size}
                             </span>
                           ) : (
                             '-'
                           )}
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 text-center font-mono font-bold text-slate-900 whitespace-nowrap">
+                        <td className="py-2 px-1 border-r border-slate-200 text-center font-mono font-bold text-slate-900">
                           {item.quantity}
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono text-slate-700 whitespace-nowrap">
+                        <td className="py-2 px-1.5 border-r border-slate-200 text-right font-mono text-slate-700 text-[10.5px]">
                           {item.unitPriceKHR.toLocaleString()} ៛
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-black text-purple-900 whitespace-nowrap">
+                        <td className="py-2 px-1.5 border-r border-slate-200 text-right font-mono font-black text-purple-900 text-[10.5px]">
                           {item.totalAmountKHR.toLocaleString()} ៛
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-bold text-slate-800 whitespace-nowrap">
+                        <td className="py-2 px-1.5 border-r border-slate-200 text-right font-mono font-bold text-slate-800">
                           ${item.totalAmountUSD.toFixed(2)}
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 text-center whitespace-nowrap">
+                        <td className="py-2 px-1 border-r border-slate-200 text-center">
                           {getMethodBadge(item.paymentMethod)}
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 font-khmer text-slate-700 whitespace-nowrap">
+                        <td className="py-2 px-1.5 border-r border-slate-200 font-khmer text-slate-700 break-words leading-tight">
                           {item.recordedBy}
                         </td>
-                        <td className="py-2.5 px-3 text-center no-print whitespace-nowrap">
+                        <td className="py-2 px-1 text-center no-print">
                           <button
                             onClick={() => {
                               setSelectedInvoice({
@@ -1306,11 +1350,11 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
                                 note: 'វិក្កយបត្រទិញសម្ភារៈ/ឯកសណ្ឋានសាលា',
                               });
                             }}
-                            className="px-2 py-1 bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 rounded-md font-bold text-[10px] font-khmer flex items-center gap-1 transition-all"
+                            className="inline-flex items-center gap-1 px-1.5 py-1 bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 rounded-md font-bold text-[10px] font-khmer transition-all"
                             title="មើល & បោះពុម្ពបង្កាន់ដៃ"
                           >
                             <Receipt className="w-3 h-3 text-purple-600" />
-                            <span>វិក្កយបត្រ</span>
+                            <span>មើល</span>
                           </button>
                         </td>
                       </tr>
@@ -1449,21 +1493,34 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
               </span>
             </div>
 
-            <div className="overflow-x-auto w-full">
-              <table className="w-full text-xs text-left border-collapse">
+            <div className="w-full overflow-x-auto lg:overflow-x-visible">
+              <table className="w-full table-fixed text-[11px] text-left border-collapse">
+                <colgroup>
+                  <col className="w-[4%]" />
+                  <col className="w-[8.5%]" />
+                  <col className="w-[12.5%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[15%]" />
+                  <col className="w-[7.5%]" />
+                  <col className="w-[8.5%]" />
+                  <col className="w-[6.5%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[11.5%]" />
+                  <col className="w-[8%]" />
+                </colgroup>
                 <thead>
-                  <tr className="bg-sky-700 text-white font-bold border-b border-sky-800 font-khmer">
-                    <th className="py-2.5 px-3 border-r border-sky-600 text-center w-10">ល.រ</th>
-                    <th className="py-2.5 px-3 border-r border-sky-600 whitespace-nowrap">កាលបរិច្ឆេទ</th>
-                    <th className="py-2.5 px-3 border-r border-sky-600 whitespace-nowrap">លេខវិក្កយបត្រ</th>
-                    <th className="py-2.5 px-3 border-r border-sky-600 whitespace-nowrap">ខែសិក្សា</th>
-                    <th className="py-2.5 px-3 border-r border-sky-600">ខ្សែរថយន្ត & ទីតាំង</th>
-                    <th className="py-2.5 px-3 border-r border-sky-600 text-right whitespace-nowrap">ទឹកប្រាក់ ($)</th>
-                    <th className="py-2.5 px-3 border-r border-sky-600 text-right whitespace-nowrap">ប្រាក់រៀល (៛)</th>
-                    <th className="py-2.5 px-3 border-r border-sky-600 text-center whitespace-nowrap">វិធីទូទាត់</th>
-                    <th className="py-2.5 px-3 border-r border-sky-600 whitespace-nowrap">អ្នកកត់ត្រា</th>
-                    <th className="py-2.5 px-3 border-r border-sky-600">កំណត់ចំណាំ</th>
-                    <th className="py-2.5 px-3 text-center no-print whitespace-nowrap">សកម្មភាព</th>
+                  <tr className="bg-sky-700 text-white font-bold border-b border-sky-800 font-khmer leading-tight">
+                    <th className="py-2 px-1 border-r border-sky-600 text-center">ល.រ</th>
+                    <th className="py-2 px-1.5 border-r border-sky-600">កាលបរិច្ឆេទ</th>
+                    <th className="py-2 px-1.5 border-r border-sky-600">លេខវិក្កយបត្រ</th>
+                    <th className="py-2 px-1.5 border-r border-sky-600">ខែសិក្សា</th>
+                    <th className="py-2 px-1.5 border-r border-sky-600">ខ្សែរថយន្ត & ទីតាំង</th>
+                    <th className="py-2 px-1.5 border-r border-sky-600 text-right">ទឹកប្រាក់ ($)</th>
+                    <th className="py-2 px-1.5 border-r border-sky-600 text-right">ប្រាក់រៀល (៛)</th>
+                    <th className="py-2 px-1 border-r border-sky-600 text-center">វិធីបង់</th>
+                    <th className="py-2 px-1.5 border-r border-sky-600">អ្នកកត់ត្រា</th>
+                    <th className="py-2 px-1.5 border-r border-sky-600">កំណត់ចំណាំ</th>
+                    <th className="py-2 px-1 text-center no-print">សកម្មភាព</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
@@ -1477,38 +1534,38 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
                   ) : (
                     studentBusPayments.map((busPay, idx) => (
                       <tr key={busPay.id || idx} className="hover:bg-sky-50/40 transition-colors">
-                        <td className="py-2.5 px-3 border-r border-slate-200 text-center font-mono text-slate-500 font-medium">
+                        <td className="py-2 px-1 border-r border-slate-200 text-center font-mono text-slate-500 font-medium">
                           {idx + 1}
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 font-mono text-slate-800 whitespace-nowrap">
+                        <td className="py-2 px-1.5 border-r border-slate-200 font-mono text-[10.5px] text-slate-800 break-words">
                           {busPay.paymentDate}
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 font-mono font-bold text-slate-900 whitespace-nowrap">
+                        <td className="py-2 px-1.5 border-r border-slate-200 font-mono font-bold text-[10.5px] text-slate-900 break-all">
                           {busPay.invoiceNo || busPay.receiptNo}
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 font-khmer font-bold text-sky-900 whitespace-nowrap">
+                        <td className="py-2 px-1.5 border-r border-slate-200 font-khmer font-bold text-sky-900 break-words">
                           {busPay.month}
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 font-khmer">
+                        <td className="py-2 px-1.5 border-r border-slate-200 font-khmer break-words leading-tight">
                           <div className="font-semibold text-slate-900">{busPay.routeName}</div>
                           <div className="text-[10px] text-slate-500">{studentBusEnrollment?.pickupLocation || 'ចំណតឡានសាលា'}</div>
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-black text-slate-900 whitespace-nowrap">
+                        <td className="py-2 px-1.5 border-r border-slate-200 text-right font-mono font-black text-slate-900">
                           ${busPay.amountUSD.toFixed(2)}
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono text-slate-700 whitespace-nowrap">
+                        <td className="py-2 px-1.5 border-r border-slate-200 text-right font-mono text-slate-700 text-[10.5px]">
                           {busPay.amountKHR.toLocaleString()} ៛
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 text-center whitespace-nowrap">
+                        <td className="py-2 px-1 border-r border-slate-200 text-center">
                           {getMethodBadge(busPay.paidBy)}
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 font-khmer text-slate-700 whitespace-nowrap">
+                        <td className="py-2 px-1.5 border-r border-slate-200 font-khmer text-slate-700 break-words leading-tight">
                           {busPay.recordedBy}
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 font-khmer text-slate-600 text-[11px]">
+                        <td className="py-2 px-1.5 border-r border-slate-200 font-khmer text-slate-600 text-[10.5px] break-words leading-tight">
                           {busPay.notes || '-'}
                         </td>
-                        <td className="py-2.5 px-3 text-center no-print whitespace-nowrap">
+                        <td className="py-2 px-1 text-center no-print">
                           <button
                             onClick={() => {
                               setSelectedInvoice({
@@ -1530,11 +1587,11 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
                                 note: busPay.notes || 'សេវារថយន្តសាលាប្រចាំខែ',
                               });
                             }}
-                            className="px-2 py-1 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 rounded-md font-bold text-[10px] font-khmer flex items-center gap-1 transition-all"
+                            className="inline-flex items-center gap-1 px-1.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 rounded-md font-bold text-[10px] font-khmer transition-all"
                             title="មើល & បោះពុម្ពវិក្កយបត្រ"
                           >
                             <Receipt className="w-3 h-3 text-sky-600" />
-                            <span>វិក្កយបត្រ</span>
+                            <span>មើល</span>
                           </button>
                         </td>
                       </tr>
@@ -1543,16 +1600,16 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
                 </tbody>
                 <tfoot>
                   <tr className="bg-sky-100 font-bold text-sky-950 border-t-2 border-sky-300 font-khmer">
-                    <td colSpan={5} className="py-2.5 px-4 text-right border-r border-sky-200 uppercase tracking-wide">
+                    <td colSpan={5} className="py-2 px-3 text-right border-r border-sky-200 uppercase tracking-wide">
                       សរុបថ្លៃរថយន្តសាលា (Grand Total):
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-black text-sky-950 border-r border-sky-200 text-sm whitespace-nowrap">
+                    <td className="py-2 px-1.5 text-right font-mono font-black text-sky-950 border-r border-sky-200 text-xs">
                       ${totalBusPaidUSD.toFixed(2)}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-black text-sky-950 border-r border-sky-200 whitespace-nowrap">
+                    <td className="py-2 px-1.5 text-right font-mono font-black text-sky-950 border-r border-sky-200 text-[10.5px]">
                       {totalBusPaidKHR.toLocaleString()} ៛
                     </td>
-                    <td colSpan={3} className="py-2.5 px-4 text-left font-mono text-[11px] text-sky-800">
+                    <td colSpan={4} className="py-2 px-3 text-left font-mono text-[11px] text-sky-800">
                       សរុប {studentBusPayments.length} វិក្កយបត្រ
                     </td>
                   </tr>
