@@ -232,12 +232,13 @@ export const collectAllTransactions = ({
       : [canteenHistory[selectedCanteenMonth] || Object.values(canteenHistory)[0]];
     canteenMonths.forEach((currentCanteen) => {
     if (currentCanteen && currentCanteen.dailyRecords) {
-      currentCanteen.dailyRecords.forEach((dr) => {
+      currentCanteen.dailyRecords.forEach((dr: any) => {
         const drISO = normalizeDateToISO(dr.date);
         if (drISO !== '' && dr.vendorStatus) {
-          Object.entries(dr.vendorStatus).forEach(([vId, vStat]) => {
-            if (vStat.status === 'paid' || vStat.status === 'double_paid') {
-              const vendor = currentCanteen.vendors.find((v) => v.id === vId);
+          Object.entries(dr.vendorStatus).forEach(([vId, rawStat]) => {
+            const vStat = rawStat as any;
+            if (vStat && (vStat.status === 'paid' || vStat.status === 'double_paid')) {
+              const vendor = currentCanteen.vendors.find((v: any) => v.id === vId);
               const feeKHR = vStat.amountKHR || (vStat.status === 'double_paid' ? 20000 : 10000);
               list.push({
                 id: `canteen-${dr.date}-${vId}`,

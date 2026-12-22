@@ -464,10 +464,12 @@ export const StudentAdmissionView: React.FC<StudentAdmissionViewProps> = ({
           nationality,
           religion,
           placeOfBirth,
+          caseType,
+          cash: caseType === 'Free' ? 0 : Number(monthlyFeeUSD) || 0,
           admissionData,
         });
         if (onStudentSaved) {
-          onStudentSaved({ ...existingStudent, name: nameKhmer.trim(), admissionData });
+          onStudentSaved({ ...existingStudent, name: nameKhmer.trim(), caseType, cash: caseType === 'Free' ? 0 : Number(monthlyFeeUSD) || 0, admissionData });
         }
       } else {
         const res = addStudent(selectedClassId, {

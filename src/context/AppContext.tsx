@@ -2763,8 +2763,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     studentIds: number[],
     resetActiveStatus: boolean = true
   ): { success: boolean; clearedCount: number } => {
-    if (currentUser.role !== 'admin') {
-      alert(t('មានតែគណនី Admin ទើបមានសិទ្ធិសម្អាតប្រវត្តិបង់ប្រាក់!', 'Permission Denied: Only Admin accounts can clear payment records.'));
+    if (currentUser.role !== 'admin' && currentUser.role !== 'accountant' && currentUser.role !== 'cashier') {
+      alert(t('គ្មានសិទ្ធិសម្អាតប្រវត្តិបង់ប្រាក់!', 'Permission Denied: You do not have permission to clear payment records.'));
       return { success: false, clearedCount: 0 };
     }
 
@@ -2838,8 +2838,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     classId?: string,
     resetActiveStatus: boolean = true
   ): { success: boolean; clearedCount: number } => {
-    if (currentUser.role !== 'admin') {
-      alert(t('មានតែគណនី Admin ទើបមានសិទ្ធិសម្អាតប្រវត្តិបង់ប្រាក់!', 'Permission Denied: Only Admin accounts can clear payment records.'));
+    if (currentUser.role !== 'admin' && currentUser.role !== 'accountant' && currentUser.role !== 'cashier') {
+      alert(t('គ្មានសិទ្ធិសម្អាតប្រវត្តិបង់ប្រាក់!', 'Permission Denied: You do not have permission to clear payment records.'));
       return { success: false, clearedCount: 0 };
     }
 

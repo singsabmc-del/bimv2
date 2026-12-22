@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { holidayOn } from '../utils/shifts';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';

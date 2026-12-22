@@ -474,10 +474,12 @@ export const StudentAdmissionModal: React.FC<StudentAdmissionModalProps> = ({
           nationality,
           religion,
           placeOfBirth,
+          caseType,
+          cash: caseType === 'Free' ? 0 : Number(monthlyFeeUSD) || 0,
           admissionData,
         });
         if (onStudentSaved) {
-          onStudentSaved({ ...existingStudent, name: nameKhmer.trim(), admissionData });
+          onStudentSaved({ ...existingStudent, name: nameKhmer.trim(), caseType, cash: caseType === 'Free' ? 0 : Number(monthlyFeeUSD) || 0, admissionData });
         }
       } else {
         // Add new student with duplicate-protected studentCode

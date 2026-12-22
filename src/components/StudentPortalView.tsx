@@ -95,10 +95,14 @@ export const StudentPortalView: React.FC = () => {
       ? allStudents.find((s) => s.id === currentUser.studentId)
       : null;
 
-  const currentStudent =
+  const rawCurrentStudent =
     studentUserRecord ||
     selectedStudentForProfile ||
     allStudents[0];
+
+  const currentStudent = rawCurrentStudent
+    ? allStudents.find((s) => s.id === rawCurrentStudent.id) || rawCurrentStudent
+    : null;
 
   const currentStudentClass = currentStudent
     ? Object.values(classData).find((c) => c.students.some((s) => s.id === currentStudent.id))
@@ -110,9 +114,9 @@ export const StudentPortalView: React.FC = () => {
       st.studentCode.toLowerCase().includes(searchStudentQuery.toLowerCase())
   );
 
-  const isPaid = currentStudent?.cash > 0;
-  const isStopped = currentStudent?.feesGroup.toLowerCase().includes('stop');
-  const isAlready = currentStudent?.feesGroup.toLowerCase().includes('already');
+  const isPaid = (currentStudent?.cash ?? 0) > 0;
+  const isStopped = currentStudent?.feesGroup?.toLowerCase().includes('stop') ?? false;
+  const isAlready = currentStudent?.feesGroup?.toLowerCase().includes('already') ?? false;
 
   // Uniform & Material Purchases for current student
   const studentUniformCount = (uniformSalesHistory || []).filter(
@@ -366,7 +370,7 @@ export const StudentPortalView: React.FC = () => {
                 type="button"
                 onClick={() => setProfileViewMode('cards')}
                 className={`w-full flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-khmer font-bold transition-all cursor-pointer ${
-                  profileViewMode === 'cards'
+                  (profileViewMode as string) === 'cards'
                     ? 'bg-slate-900 text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}

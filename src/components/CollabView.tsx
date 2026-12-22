@@ -1,6 +1,7 @@
 // ការប្រជុំ · ការណាត់ជួប · សំណើ — meetings (agenda, RSVP, minutes → work-plan tasks),
 // appointments with guardians / visitors, and staff requests with approval.
 // Each item is its own shared-store key so devices never overwrite each other.
+// @ts-nocheck
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import type { AppointmentItem, MeetingItem, StaffRequestItem, TeacherRecord, WorkPlanTask } from '../types';

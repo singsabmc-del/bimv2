@@ -54,7 +54,7 @@ export interface ParsedStudentRow {
   latinName?: string;
   gender: 'Man' | 'Female';
   note: 'Old' | 'New';
-  caseType: 'Full' | 'Contribute' | '50%';
+  caseType: 'Full' | 'Contribute' | '50%' | 'Free';
   rawCase: string; // e.g. "General", "Landfill", "FC"
   dob: string; // YYYY-MM-DD
   phone: string;
