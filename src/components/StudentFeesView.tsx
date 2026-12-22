@@ -159,6 +159,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
   const [isClearHistoryModalOpen, setIsClearHistoryModalOpen] = useState(false);
   const [clearHistoryScope, setClearHistoryScope] = useState<'selected' | 'current_class' | 'all_classes'>('selected');
   const [clearHistoryResetActiveStatus, setClearHistoryResetActiveStatus] = useState(true);
+  const [clearHistoryIncludeRelated, setClearHistoryIncludeRelated] = useState(false);
   const [clearHistoryConfirmText, setClearHistoryConfirmText] = useState('');
 
   // Filters
@@ -3316,7 +3317,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
               </div>
 
               {/* Reset Active Month Fee Option */}
-              <div className="pt-2">
+              <div className="pt-2 space-y-2">
                 <label className="flex items-center gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer text-xs select-none">
                   <input
                     type="checkbox"
@@ -3326,6 +3327,20 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                   />
                   <span className="text-slate-800 font-bold">
                     កំណត់ស្ថានភាពបង់ខែបច្ចុប្បន្នឡើងវិញជា «មិនទាន់បង់ (Unpaid)» និង Cash: $0
+                  </span>
+                </label>
+                <label className="flex items-center gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer text-xs select-none">
+                  <input
+                    type="checkbox"
+                    checked={clearHistoryIncludeRelated}
+                    onChange={(e) => setClearHistoryIncludeRelated(e.target.checked)}
+                    className="w-4 h-4 rounded text-rose-600 border-slate-300 focus:ring-rose-500 cursor-pointer"
+                  />
+                  <span className="text-slate-800 font-bold">
+                    {t(
+                      'សម្អាតប្រវត្តិទិញសម្ភារៈ ឯកសណ្ឋាន និងសេវារថយន្តសាលារបស់សិស្សទាំងនេះផងដែរ',
+                      'Also clear matching materials, uniform, and school bus payment records'
+                    )}
                   </span>
                 </label>
               </div>
@@ -3383,7 +3398,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                       alert(t('សូមជ្រើសរើសសិស្សយ៉ាងហោចណាស់ម្នាក់!', 'Please select at least one student!'));
                       return;
                     }
-                    const res = clearStudentsPaymentHistory(currentClass.classId, selectedStudentIds, clearHistoryResetActiveStatus);
+                    const res = clearStudentsPaymentHistory(currentClass.classId, selectedStudentIds, clearHistoryResetActiveStatus, clearHistoryIncludeRelated);
                     setSelectedStudentIds([]);
                     alert(t(
                       `បានសម្អាតប្រវត្តិបង់ប្រាក់សិស្សចំនួន ${res.clearedCount} នាក់ដោយជោគជ័យ!`,
@@ -3391,14 +3406,14 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                     ));
                   } else if (clearHistoryScope === 'current_class') {
                     const studentIdsInClass = currentClass.students.map((s) => s.id);
-                    const res = clearStudentsPaymentHistory(currentClass.classId, studentIdsInClass, clearHistoryResetActiveStatus);
+                    const res = clearStudentsPaymentHistory(currentClass.classId, studentIdsInClass, clearHistoryResetActiveStatus, clearHistoryIncludeRelated);
                     setSelectedStudentIds([]);
                     alert(t(
                       `បានសម្អាតប្រវត្តិបង់ប្រាក់សិស្សក្នុងថ្នាក់ ${currentClass.className} ចំនួន ${res.clearedCount} នាក់ដោយជោគជ័យ!`,
                       `Successfully cleared payment history for ${res.clearedCount} students in ${currentClass.className}!`
                     ));
                   } else if (clearHistoryScope === 'all_classes') {
-                    const res = clearAllPaymentHistory('all', clearHistoryResetActiveStatus);
+                    const res = clearAllPaymentHistory('all', clearHistoryResetActiveStatus, clearHistoryIncludeRelated);
                     setSelectedStudentIds([]);
                     alert(t(
                       `បានសម្អាតប្រវត្តិបង់ប្រាក់គ្រប់សិស្សទាំងអស់ទូទាំងសាលា ចំនួន ${res.clearedCount} នាក់ដោយជោគជ័យ!`,
@@ -3408,6 +3423,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
 
                   setIsClearHistoryModalOpen(false);
                   setClearHistoryConfirmText('');
+                  setClearHistoryIncludeRelated(false);
                 }}
                 className="px-5 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5"
               >

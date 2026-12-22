@@ -34,6 +34,7 @@ import {
   QrCode,
 } from 'lucide-react';
 import { InvoiceQRCode } from './InvoiceQRCode';
+import { isRecordForStudent } from '../utils/studentMatch';
 
 interface StudentInvoiceHistoryTableProps {
   student: StudentFeeRecord;
@@ -155,21 +156,37 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
   }, [student, settings]);
 
   // 2. MATERIALS & UNIFORM PURCHASES
+  const studentIdentity = useMemo(
+    () => ({
+      id: student.id,
+      studentCode: student.studentCode,
+      name: student.name,
+      classId: targetClassId,
+    }),
+    [student.id, student.studentCode, student.name, targetClassId]
+  );
+
   const studentUniformPurchases = useMemo(() => {
-    return (uniformSalesHistory || []).filter(
-      (u) =>
-        (u.studentId && u.studentId === student.id) ||
-        (u.buyerName && (u.buyerName.includes(student.name) || student.name.includes(u.buyerName)))
+    return (uniformSalesHistory || []).filter((u) =>
+      isRecordForStudent(studentIdentity, {
+        studentId: u.studentId,
+        studentCode: u.studentCode,
+        classId: u.classId,
+        name: u.buyerName,
+      })
     );
-  }, [uniformSalesHistory, student]);
+  }, [uniformSalesHistory, studentIdentity]);
 
   const studentMaterialPurchases = useMemo(() => {
-    return (materialSalesHistory || []).filter(
-      (m) =>
-        (m.studentId && m.studentId === student.id) ||
-        (m.customerName && (m.customerName.includes(student.name) || student.name.includes(m.customerName)))
+    return (materialSalesHistory || []).filter((m) =>
+      isRecordForStudent(studentIdentity, {
+        studentId: m.studentId,
+        studentCode: m.studentCode,
+        classId: m.classId,
+        name: m.customerName,
+      })
     );
-  }, [materialSalesHistory, student]);
+  }, [materialSalesHistory, studentIdentity]);
 
   // Combined materials & uniform items list
   const combinedMaterialItems = useMemo(() => {
@@ -248,13 +265,15 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
 
   // 3. SCHOOL BUS SERVICE
   const studentBusEnrollment: BusStudentEnrollment | undefined = useMemo(() => {
-    return (busEnrollments || []).find(
-      (b) =>
-        b.studentId === student.id ||
-        (b.studentCode && b.studentCode.toLowerCase() === student.studentCode.toLowerCase()) ||
-        (b.studentName && (b.studentName.includes(student.name) || student.name.includes(b.studentName)))
+    return (busEnrollments || []).find((b) =>
+      isRecordForStudent(studentIdentity, {
+        studentId: b.studentId,
+        studentCode: b.studentCode,
+        classId: b.classId,
+        name: b.studentName,
+      })
     );
-  }, [busEnrollments, student]);
+  }, [busEnrollments, studentIdentity]);
 
   const studentBusRoute = useMemo(() => {
     if (!studentBusEnrollment?.routeId) return null;
@@ -262,13 +281,15 @@ export const StudentInvoiceHistoryTable: React.FC<StudentInvoiceHistoryTableProp
   }, [studentBusEnrollment, busRoutes]);
 
   const studentBusPayments: BusPaymentRecord[] = useMemo(() => {
-    return (busPayments || []).filter(
-      (p) =>
-        p.studentId === student.id ||
-        (p.studentCode && p.studentCode.toLowerCase() === student.studentCode.toLowerCase()) ||
-        (p.studentName && (p.studentName.includes(student.name) || student.name.includes(p.studentName)))
+    return (busPayments || []).filter((p) =>
+      isRecordForStudent(studentIdentity, {
+        studentId: p.studentId,
+        studentCode: p.studentCode,
+        classId: p.classId,
+        name: p.studentName,
+      })
     );
-  }, [busPayments, student]);
+  }, [busPayments, studentIdentity]);
 
   // 4. UNIFIED ALL INVOICES (Tuition + Uniform/Material Receipts + Bus Payments)
   const unifiedAllInvoices: StudentFeePaymentItem[] = useMemo(() => {

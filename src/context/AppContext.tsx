@@ -3,6 +3,7 @@ import React, { createContext, useContext, useState, useEffect, useRef, useMemo 
 import { INITIAL_SUBJECTS } from '../data/initialSubjects';
 import { BIM_TEACHERS, BIM_SCHEDULE_1A, BIM_TIME_PERIODS } from '../data/initialTeachers';
 import { rememberServerState, hasLocalChanges } from '../utils/fullStateMerge';
+import { isRecordForStudent } from '../utils/studentMatch';
 import { SyncedStore, isSyncedStoreKey, mergeSyncedStore, mergeCheckIn, stampCheckIn, ATTENDANCE_STORE_KEY } from '../utils/stateMerge';
 import {
   SubjectItem,
@@ -236,11 +237,13 @@ interface AppContextType {
   clearStudentsPaymentHistory: (
     classId: string,
     studentIds: number[],
-    resetActiveStatus?: boolean
+    resetActiveStatus?: boolean,
+    clearRelatedPayments?: boolean
   ) => { success: boolean; clearedCount: number };
   clearAllPaymentHistory: (
     classId?: string,
-    resetActiveStatus?: boolean
+    resetActiveStatus?: boolean,
+    clearRelatedPayments?: boolean
   ) => { success: boolean; clearedCount: number };
   addClass: (className: string, period?: string, homeroomTeacher?: string, teacherPhone?: string, branchId?: string) => { success: boolean; error?: string; classId?: string };
   updateClass: (classId: string, updates: { className?: string; period?: string; homeroomTeacher?: string; teacherPhone?: string; branchId?: string }) => { success: boolean; error?: string };
@@ -1378,6 +1381,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.setItem(`${STORAGE_PREFIX}_BUS_ATTENDANCE`, JSON.stringify(busAttendance));
     localStorage.setItem('BIM_RANGSEI_PERMANENT_BUS_ATTENDANCE', JSON.stringify(busAttendance));
   }, [busAttendance]);
+
+  useEffect(() => {
+    localStorage.setItem(`${STORAGE_PREFIX}_BUS_PAYMENTS`, JSON.stringify(busPayments));
+    localStorage.setItem('BIM_RANGSEI_PERMANENT_BUS_PAYMENTS', JSON.stringify(busPayments));
+  }, [busPayments]);
 
   useEffect(() => {
     localStorage.setItem(`${STORAGE_PREFIX}_TG_LOGS`, JSON.stringify(telegramAlertLogs));
@@ -2773,7 +2781,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const clearStudentsPaymentHistory = (
     classId: string,
     studentIds: number[],
-    resetActiveStatus: boolean = true
+    resetActiveStatus: boolean = true,
+    clearRelatedPayments: boolean = false
   ): { success: boolean; clearedCount: number } => {
     if (currentUser.role !== 'admin' && currentUser.role !== 'accountant' && currentUser.role !== 'cashier') {
       alert(t('គ្មានសិទ្ធិសម្អាតប្រវត្តិបង់ប្រាក់!', 'Permission Denied: You do not have permission to clear payment records.'));
@@ -2786,7 +2795,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const studentIdSet = new Set(studentIds);
-    const count = cls.students.filter((st) => studentIdSet.has(st.id)).length;
+    const targetStudents = cls.students.filter((st) => studentIdSet.has(st.id));
+    const count = targetStudents.length;
 
     setClassData((prev) => {
       const currentCls = prev[classId];
@@ -2820,6 +2830,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
     });
 
+    if (clearRelatedPayments && targetStudents.length > 0) {
+      const identities = targetStudents.map((st) => ({
+        id: st.id,
+        studentCode: st.studentCode,
+        name: st.name,
+        classId,
+      }));
+      const matchesAny = (rec: { studentId?: number; studentCode?: string; classId?: string; name?: string }) =>
+        identities.some((ident) => isRecordForStudent(ident, rec));
+
+      setMaterialSalesHistory((prev) =>
+        prev.filter((m) => !matchesAny({ studentId: m.studentId, studentCode: m.studentCode, classId: m.classId, name: m.customerName }))
+      );
+      setUniformSalesHistory((prev) => {
+        const filtered = prev.filter((u) => !matchesAny({ studentId: u.studentId, studentCode: u.studentCode, classId: u.classId, name: u.buyerName }));
+        setTimeout(() => syncUniformMatrixFromLedger(), 10);
+        return filtered;
+      });
+      setBusPayments((prev) =>
+        prev.filter((p) => !matchesAny({ studentId: p.studentId, studentCode: p.studentCode, classId: p.classId, name: p.studentName }))
+      );
+      setBusEnrollments((prev) =>
+        prev.map((e) => {
+          if (!matchesAny({ studentId: e.studentId, studentCode: e.studentCode, classId: e.classId, name: e.studentName })) return e;
+          return {
+            ...e,
+            status: 'unpaid',
+            paidBy: '$ -' as any,
+            paymentDate: undefined,
+            receiptNo: undefined,
+            paidMonths: [],
+            paymentHistory: [],
+          };
+        })
+      );
+    }
+
     if (selectedStudentForProfile && studentIdSet.has(selectedStudentForProfile.id)) {
       setSelectedStudentForProfile((prev) => {
         if (!prev) return null;
@@ -2847,14 +2894,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const clearAllPaymentHistory = (
     classId?: string,
-    resetActiveStatus: boolean = true
+    resetActiveStatus: boolean = true,
+    clearRelatedPayments: boolean = false
   ): { success: boolean; clearedCount: number } => {
     if (currentUser.role !== 'admin' && currentUser.role !== 'accountant' && currentUser.role !== 'cashier') {
       alert(t('គ្មានសិទ្ធិសម្អាតប្រវត្តិបង់ប្រាក់!', 'Permission Denied: You do not have permission to clear payment records.'));
       return { success: false, clearedCount: 0 };
     }
 
-    const targetIdsSnapshot = classId && classId !== 'all' ? [classId] : Object.keys(classData);
+    const isAllSchool = !classId || classId === 'all';
+    const targetIdsSnapshot = isAllSchool ? Object.keys(classData) : [classId];
     const totalStudentsCleared = targetIdsSnapshot.reduce(
       (sum, cid) => sum + (classData[cid]?.students?.length || 0),
       0
@@ -2862,7 +2911,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     setClassData((prev) => {
       const nextClassData = { ...prev };
-      const targetClassIds = classId && classId !== 'all' ? [classId] : Object.keys(nextClassData);
+      const targetClassIds = isAllSchool ? Object.keys(nextClassData) : [classId];
 
       targetClassIds.forEach((cid) => {
         const cls = nextClassData[cid];
@@ -2893,8 +2942,62 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return nextClassData;
     });
 
+    if (clearRelatedPayments) {
+      if (isAllSchool) {
+        setMaterialSalesHistory([]);
+        setUniformSalesHistory([]);
+        setBusPayments([]);
+        setBusEnrollments((prev) =>
+          prev.map((e) => ({
+            ...e,
+            status: 'unpaid',
+            paidBy: '$ -' as any,
+            paymentDate: undefined,
+            receiptNo: undefined,
+            paidMonths: [],
+            paymentHistory: [],
+          }))
+        );
+      } else {
+        const identities = (classData[classId]?.students || []).map((st) => ({
+          id: st.id,
+          studentCode: st.studentCode,
+          name: st.name,
+          classId,
+        }));
+        const matchesAny = (rec: { studentId?: number; studentCode?: string; classId?: string; name?: string }) =>
+          identities.some((ident) => isRecordForStudent(ident, rec));
+
+        setMaterialSalesHistory((prev) =>
+          prev.filter((m) => !matchesAny({ studentId: m.studentId, studentCode: m.studentCode, classId: m.classId, name: m.customerName }))
+        );
+        setUniformSalesHistory((prev) => {
+          const filtered = prev.filter((u) => !matchesAny({ studentId: u.studentId, studentCode: u.studentCode, classId: u.classId, name: u.buyerName }));
+          setTimeout(() => syncUniformMatrixFromLedger(), 10);
+          return filtered;
+        });
+        setBusPayments((prev) =>
+          prev.filter((p) => !matchesAny({ studentId: p.studentId, studentCode: p.studentCode, classId: p.classId, name: p.studentName }))
+        );
+        setBusEnrollments((prev) =>
+          prev.map((e) => {
+            if (!matchesAny({ studentId: e.studentId, studentCode: e.studentCode, classId: e.classId, name: e.studentName })) return e;
+            return {
+              ...e,
+              status: 'unpaid',
+              paidBy: '$ -' as any,
+              paymentDate: undefined,
+              receiptNo: undefined,
+              paidMonths: [],
+              paymentHistory: [],
+            };
+          })
+        );
+      }
+    }
+
     if (selectedStudentForProfile) {
-      const shouldClearProfile = !classId || classId === 'all' || selectedClassId === classId;
+      const shouldClearProfile = isAllSchool || selectedClassId === classId;
       if (shouldClearProfile) {
         setSelectedStudentForProfile((prev) => {
           if (!prev) return null;
@@ -2912,7 +3015,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     }
 
-    const targetDesc = classId && classId !== 'all'
+    const targetDesc = !isAllSchool
       ? `ថ្នាក់៖ ${classData[classId]?.className || classId}`
       : 'គ្រប់ថ្នាក់ទាំងអស់ក្នុងសាលា (All Classes in School)';
 

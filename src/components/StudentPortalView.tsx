@@ -36,6 +36,7 @@ import {
 import { StudentAdmissionModal } from './StudentAdmissionModal';
 import { StudentInvoiceHistoryTable } from './StudentInvoiceHistoryTable';
 import { StudentGeneralInfoDocument } from './StudentGeneralInfoDocument';
+import { isRecordForStudent } from '../utils/studentMatch';
 
 export const StudentPortalView: React.FC = () => {
   const {
@@ -101,11 +102,21 @@ export const StudentPortalView: React.FC = () => {
     allStudents[0];
 
   const currentStudent = rawCurrentStudent
-    ? allStudents.find((s) => s.id === rawCurrentStudent.id) || rawCurrentStudent
+    ? allStudents.find((s) =>
+        rawCurrentStudent.studentCode
+          ? s.studentCode === rawCurrentStudent.studentCode
+          : s.id === rawCurrentStudent.id
+      ) || rawCurrentStudent
     : null;
 
   const currentStudentClass = currentStudent
-    ? Object.values(classData).find((c) => c.students.some((s) => s.id === currentStudent.id))
+    ? Object.values(classData).find((c) =>
+        c.students.some((s) =>
+          currentStudent.studentCode
+            ? s.studentCode === currentStudent.studentCode
+            : s.id === currentStudent.id
+        )
+      )
     : null;
 
   const filteredStudentList = allStudents.filter(
@@ -118,24 +129,45 @@ export const StudentPortalView: React.FC = () => {
   const isStopped = currentStudent?.feesGroup?.toLowerCase().includes('stop') ?? false;
   const isAlready = currentStudent?.feesGroup?.toLowerCase().includes('already') ?? false;
 
+  const studentIdentity = currentStudent
+    ? {
+        id: currentStudent.id,
+        studentCode: currentStudent.studentCode,
+        name: currentStudent.name,
+        classId: currentStudentClass?.classId,
+      }
+    : null;
+
   // Uniform & Material Purchases for current student
-  const studentUniformCount = (uniformSalesHistory || []).filter(
-    (u) =>
-      (u.studentId && u.studentId === currentStudent?.id) ||
-      (u.buyerName && (u.buyerName.includes(currentStudent?.name || '') || (currentStudent?.name || '').includes(u.buyerName)))
-  ).reduce((acc, u) => acc + u.quantity, 0);
+  const studentUniformCount = (uniformSalesHistory || [])
+    .filter((u) =>
+      isRecordForStudent(studentIdentity, {
+        studentId: u.studentId,
+        studentCode: u.studentCode,
+        classId: u.classId,
+        name: u.buyerName,
+      })
+    )
+    .reduce((acc, u) => acc + u.quantity, 0);
 
-  const studentMaterialCount = (materialSalesHistory || []).filter(
-    (m) =>
-      (m.studentId && m.studentId === currentStudent?.id) ||
-      (m.customerName && (m.customerName.includes(currentStudent?.name || '') || (currentStudent?.name || '').includes(m.customerName)))
-  ).reduce((acc, m) => acc + m.quantity, 0);
+  const studentMaterialCount = (materialSalesHistory || [])
+    .filter((m) =>
+      isRecordForStudent(studentIdentity, {
+        studentId: m.studentId,
+        studentCode: m.studentCode,
+        classId: m.classId,
+        name: m.customerName,
+      })
+    )
+    .reduce((acc, m) => acc + m.quantity, 0);
 
-  const studentBus = (busEnrollments || []).find(
-    (b) =>
-      b.studentId === currentStudent?.id ||
-      (b.studentCode && b.studentCode.toLowerCase() === (currentStudent?.studentCode || '').toLowerCase()) ||
-      (b.studentName && b.studentName.includes(currentStudent?.name || ''))
+  const studentBus = (busEnrollments || []).find((b) =>
+    isRecordForStudent(studentIdentity, {
+      studentId: b.studentId,
+      studentCode: b.studentCode,
+      classId: b.classId,
+      name: b.studentName,
+    })
   );
 
   const studentBusRouteInfo = studentBus ? (busRoutes || []).find((r) => r.id === studentBus.routeId) : null;
