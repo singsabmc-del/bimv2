@@ -1,5 +1,5 @@
 import { TUITION_CASES, caseRate, caseOptionLabel, fullFeeOf } from '../utils/tuition';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { computeMonthlyFeeSummary } from '../utils/feeSummary';
 import { StudentFeeRecord, StudentFeePaymentItem, MONTH_NAMES, MONTH_NAMES_KH } from '../types';
@@ -38,6 +38,7 @@ import {
   ArrowDown,
   QrCode,
   ShieldCheck,
+  Pin,
 } from 'lucide-react';
 import { StudentInvoiceHistoryTable } from './StudentInvoiceHistoryTable';
 import { PromoteStudentsModal } from './PromoteStudentsModal';
@@ -203,6 +204,68 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
   type StudentSortField = 'id' | 'studentCode' | 'name' | 'gender' | 'note' | 'feesGroup' | 'startDate' | 'paymentDate' | 'caseType' | 'paidBy' | 'cash';
   const [sortField, setSortField] = useState<StudentSortField | null>(null);
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+
+  // Freeze columns state (persisted per browser)
+  type FreezeLeftMode = 'none' | 'id' | 'studentCode' | 'name';
+  const [freezeLeft, setFreezeLeft] = useState<FreezeLeftMode>(() => {
+    try {
+      const saved = localStorage.getItem('BIM_FEES_FREEZE_LEFT');
+      if (saved === 'none' || saved === 'id' || saved === 'studentCode' || saved === 'name') return saved;
+    } catch {}
+    return 'name';
+  });
+  const [freezeActions, setFreezeActions] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('BIM_FEES_FREEZE_ACTIONS');
+      if (saved === 'false') return false;
+      if (saved === 'true') return true;
+    } catch {}
+    return true;
+  });
+  const [isFreezeMenuOpen, setIsFreezeMenuOpen] = useState(false);
+  const freezeMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('BIM_FEES_FREEZE_LEFT', freezeLeft);
+    } catch {}
+  }, [freezeLeft]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('BIM_FEES_FREEZE_ACTIONS', String(freezeActions));
+    } catch {}
+  }, [freezeActions]);
+
+  useEffect(() => {
+    if (!isFreezeMenuOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (freezeMenuRef.current && !freezeMenuRef.current.contains(e.target as Node)) {
+        setIsFreezeMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [isFreezeMenuOpen]);
+
+  const freezeRank: Record<FreezeLeftMode, number> = { none: 0, id: 1, studentCode: 2, name: 3 };
+  const activeFreezeRank = freezeRank[freezeLeft];
+  const isIdFrozen = activeFreezeRank >= 1;
+  const isCodeFrozen = activeFreezeRank >= 2;
+  const isNameFrozen = activeFreezeRank >= 3;
+
+  const stickyLeftShadow = 'shadow-[4px_0_6px_-2px_rgba(15,23,42,0.14)]';
+  const stickyRightShadow = 'shadow-[-4px_0_6px_-2px_rgba(15,23,42,0.14)]';
+  const freezeLabel =
+    freezeLeft === 'name'
+      ? t('ដល់ឈ្មោះ', 'Up to Name')
+      : freezeLeft === 'studentCode'
+      ? t('ដល់កូដ', 'Up to Code')
+      : freezeLeft === 'id'
+      ? t('ដល់ ល.រ', 'Up to #')
+      : freezeActions
+      ? t('ប្រតិបត្តិការ', 'Actions')
+      : t('បិទ', 'Off');
 
   const handleSort = (field: StudentSortField) => {
     if (sortField === field) {
@@ -649,6 +712,11 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
 
   // ---------- Bulk actions on selected students ----------
   const canBulk = !!permissions.canEdit;
+  const isCheckFrozen = activeFreezeRank >= 1 && canBulk;
+  const checkLeftPx = 0;
+  const idLeftPx = canBulk ? 40 : 0;
+  const codeLeftPx = idLeftPx + 52;
+  const nameLeftPx = codeLeftPx + 118;
   const selectedRows = currentClass.students.filter((st) => selectedStudentIds.includes(st.id));
   const firstUnpaidMonth = (st: StudentFeeRecord) => {
     const paid = new Set<string>();
@@ -1801,7 +1869,69 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
               </span>
             )}
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            {/* Freeze Columns Dropdown */}
+            <div ref={freezeMenuRef} className="relative no-print">
+              <button
+                type="button"
+                onClick={() => setIsFreezeMenuOpen((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold font-khmer transition-colors cursor-pointer ${
+                  freezeLeft !== 'none' || freezeActions
+                    ? 'bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100'
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+                title={t('ចាក់សោជួរឈរពេលរំកិលតារាងផ្ដេក', 'Freeze columns when scrolling horizontally')}
+              >
+                <Pin className="w-3.5 h-3.5" />
+                <span>{t('Freeze ជួរឈរ', 'Freeze')}</span>
+                <span className="px-1.5 py-0.2 rounded bg-white/80 border border-amber-200 text-[10px] font-mono">
+                  {freezeLabel}
+                </span>
+                <ChevronDown className="w-3 h-3 opacity-70" />
+              </button>
+
+              {isFreezeMenuOpen && (
+                <div className="absolute right-0 mt-1.5 w-60 bg-white border border-slate-200 rounded-xl shadow-xl z-40 p-2 font-khmer">
+                  <div className="px-2 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                    {t('ចាក់សោជួរឈរខាងឆ្វេង', 'Freeze Left Columns')}
+                  </div>
+                  {(
+                    [
+                      { key: 'none', label: t('មិន Freeze (None)', 'None') },
+                      { key: 'id', label: t('រហូតដល់ «ល.រ»', 'Up to Index (#)') },
+                      { key: 'studentCode', label: t('រហូតដល់ «កូដសិស្ស»', 'Up to Student Code') },
+                      { key: 'name', label: t('រហូតដល់ «ឈ្មោះសិស្ស»', 'Up to Student Name') },
+                    ] as Array<{ key: FreezeLeftMode; label: string }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => setFreezeLeft(opt.key)}
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                        freezeLeft === opt.key
+                          ? 'bg-amber-100 text-amber-950'
+                          : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span>{opt.label}</span>
+                      {freezeLeft === opt.key && <Check className="w-3.5 h-3.5 text-amber-700" />}
+                    </button>
+                  ))}
+
+                  <div className="my-1.5 border-t border-slate-100" />
+                  <label className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer text-xs font-bold text-slate-700 select-none">
+                    <span>{t('Freeze «ប្រតិបត្តិការ» (ស្ដាំ)', 'Freeze Actions (Right)')}</span>
+                    <input
+                      type="checkbox"
+                      checked={freezeActions}
+                      onChange={(e) => setFreezeActions(e.target.checked)}
+                      className="w-4 h-4 rounded text-amber-600 border-slate-300 focus:ring-amber-500 cursor-pointer"
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+
             {sortField && (
               <button
                 type="button"
@@ -1918,11 +2048,16 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
       {/* Main Full-Width Student Table */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-2xs w-full">
         <div className="overflow-x-auto w-full">
-          <table className="w-full text-xs text-left border-collapse min-w-[900px]">
+          <table className="w-full text-xs text-left border-separate border-spacing-0 min-w-[900px]">
             <thead>
-              <tr className="bg-amber-400 text-slate-900 font-bold border-b border-amber-500 select-none">
+              <tr className="bg-amber-400 text-slate-900 font-bold select-none">
                 {canBulk && (
-                  <th className="py-2.5 px-2 border-r border-amber-500 text-center w-10 select-none">
+                  <th
+                    style={isCheckFrozen ? { left: checkLeftPx } : undefined}
+                    className={`py-2.5 px-2 border-b border-r border-amber-500 text-center w-[40px] min-w-[40px] max-w-[40px] select-none bg-amber-400 ${
+                      isCheckFrozen ? 'sticky z-20 print:static' : ''
+                    }`}
+                  >
                     <input
                       type="checkbox"
                       checked={sortedStudents.length > 0 && selectedStudentIds.length === sortedStudents.length}
@@ -1940,7 +2075,10 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                 )}
                 <th
                   onClick={() => handleSort('id')}
-                  className="py-2.5 px-3 border-r border-amber-500 text-center w-12 cursor-pointer hover:bg-amber-500/80 transition-colors group"
+                  style={isIdFrozen ? { left: idLeftPx } : undefined}
+                  className={`py-2.5 px-2 border-b border-r border-amber-500 text-center w-[52px] min-w-[52px] max-w-[52px] cursor-pointer bg-amber-400 hover:bg-amber-500 transition-colors group ${
+                    isIdFrozen ? `sticky z-20 print:static print:shadow-none ${freezeLeft === 'id' ? stickyLeftShadow : ''}` : ''
+                  }`}
                   title={t('ចុចដើម្បីតម្រៀបតាមលេខរៀង', 'Sort by Index')}
                 >
                   <div className="inline-flex items-center justify-center">
@@ -1950,7 +2088,10 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                 </th>
                 <th
                   onClick={() => handleSort('studentCode')}
-                  className="py-2.5 px-3 border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group"
+                  style={isCodeFrozen ? { left: codeLeftPx } : undefined}
+                  className={`py-2.5 px-2 border-b border-r border-amber-500 text-center w-[118px] min-w-[118px] max-w-[118px] cursor-pointer bg-amber-400 hover:bg-amber-500 transition-colors group ${
+                    isCodeFrozen ? `sticky z-20 print:static print:shadow-none ${freezeLeft === 'studentCode' ? stickyLeftShadow : ''}` : ''
+                  }`}
                   title={t('ចុចដើម្បីតម្រៀបតាមកូដសិស្ស', 'Sort by Student Code')}
                 >
                   <div className="inline-flex items-center justify-center">
@@ -1960,7 +2101,10 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                 </th>
                 <th
                   onClick={() => handleSort('name')}
-                  className="py-2.5 px-4 border-r border-amber-500 font-khmer min-w-[140px] cursor-pointer hover:bg-amber-500/80 transition-colors group"
+                  style={isNameFrozen ? { left: nameLeftPx } : undefined}
+                  className={`py-2.5 px-3 border-b border-r border-amber-500 font-khmer w-[175px] min-w-[175px] cursor-pointer bg-amber-400 hover:bg-amber-500 transition-colors group ${
+                    isNameFrozen ? `sticky z-20 print:static print:shadow-none ${freezeLeft === 'name' ? stickyLeftShadow : ''}` : ''
+                  }`}
                   title={t('ចុចដើម្បីតម្រៀបតាមឈ្មោះសិស្ស', 'Sort by Student Name')}
                 >
                   <div className="inline-flex items-center">
@@ -1970,7 +2114,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                 </th>
                 <th
                   onClick={() => handleSort('gender')}
-                  className="py-2.5 px-3 border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group"
+                  className="py-2.5 px-3 border-b border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group"
                   title={t('ចុចដើម្បីតម្រៀបតាមភេទ', 'Sort by Gender')}
                 >
                   <div className="inline-flex items-center justify-center">
@@ -1980,7 +2124,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                 </th>
                 <th
                   onClick={() => handleSort('note')}
-                  className="py-2.5 px-3 border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group"
+                  className="py-2.5 px-3 border-b border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group"
                   title={t('ចុចដើម្បីតម្រៀបតាម Note', 'Sort by Note')}
                 >
                   <div className="inline-flex items-center justify-center">
@@ -1990,7 +2134,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                 </th>
                 <th
                   onClick={() => handleSort('feesGroup')}
-                  className="py-2.5 px-3 border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group"
+                  className="py-2.5 px-3 border-b border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group"
                   title={t('ចុចដើម្បីតម្រៀបតាមស្ថានភាពថ្លៃសិក្សា', 'Sort by Fees Status')}
                 >
                   <div className="inline-flex items-center justify-center">
@@ -2000,7 +2144,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                 </th>
                 <th
                   onClick={() => handleSort('startDate')}
-                  className="py-2.5 px-3 border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group"
+                  className="py-2.5 px-3 border-b border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group"
                   title={t('ចុចដើម្បីតម្រៀបតាមកាលបរិច្ឆេទចូលរៀន', 'Sort by Start Date')}
                 >
                   <div className="inline-flex items-center justify-center">
@@ -2010,7 +2154,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                 </th>
                 <th
                   onClick={() => handleSort('paymentDate')}
-                  className="py-2.5 px-3 border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group"
+                  className="py-2.5 px-3 border-b border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group"
                   title={t('ចុចដើម្បីតម្រៀបតាមកាលបរិច្ឆេទបង់ប្រាក់', 'Sort by Payment Date')}
                 >
                   <div className="inline-flex items-center justify-center">
@@ -2020,7 +2164,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                 </th>
                 <th
                   onClick={() => handleSort('caseType')}
-                  className="py-2.5 px-3 border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group"
+                  className="py-2.5 px-3 border-b border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group"
                   title={t('ចុចដើម្បីតម្រៀបតាម Case', 'Sort by Case')}
                 >
                   <div className="inline-flex items-center justify-center">
@@ -2030,7 +2174,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                 </th>
                 <th
                   onClick={() => handleSort('paidBy')}
-                  className="py-2.5 px-3 border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group"
+                  className="py-2.5 px-3 border-b border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group"
                   title={t('ចុចដើម្បីតម្រៀបតាមវិធីទូទាត់', 'Sort by Payment Method')}
                 >
                   <div className="inline-flex items-center justify-center">
@@ -2040,7 +2184,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                 </th>
                 <th
                   onClick={() => handleSort('cash')}
-                  className="py-2.5 px-4 border-r border-amber-500 text-right cursor-pointer hover:bg-amber-500/80 transition-colors group"
+                  className="py-2.5 px-4 border-b border-r border-amber-500 text-right cursor-pointer hover:bg-amber-500/80 transition-colors group"
                   title={t('ចុចដើម្បីតម្រៀបតាមចំនួនទឹកប្រាក់ ($)', 'Sort by Cash Amount')}
                 >
                   <div className="inline-flex items-center justify-end">
@@ -2048,13 +2192,19 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                     {renderSortIndicator('cash')}
                   </div>
                 </th>
-                <th className="py-2.5 px-3 text-center no-print">ប្រតិបត្តិការ</th>
+                <th
+                  className={`py-2.5 px-3 border-b border-amber-500 text-center bg-amber-400 no-print ${
+                    freezeActions ? `sticky right-0 z-20 ${stickyRightShadow}` : ''
+                  }`}
+                >
+                  ប្រតិបត្តិការ
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
+            <tbody>
               {sortedStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={currentUser.role === 'admin' ? 13 : 12} className="py-12 text-center text-slate-400 font-khmer text-xs">
+                  <td colSpan={canBulk ? 13 : 12} className="py-12 text-center text-slate-400 font-khmer text-xs">
                     មិនមានទិន្នន័យសិស្សត្រូវនឹងលក្ខខណ្ឌតម្រងខាងលើឡើយ
                   </td>
                 </tr>
@@ -2065,16 +2215,21 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                   const isAlready = st.feesGroup.toLowerCase().includes('already');
                   const isSelected = selectedStudentIds.includes(st.id);
 
-                  let rowBg = isSelected ? 'bg-amber-100/70' : 'hover:bg-amber-50/40';
+                  let rowBg = isSelected ? 'bg-amber-100' : 'bg-white group-hover/row:bg-amber-50';
                   if (!isSelected) {
-                    if (isStopped) rowBg = 'bg-rose-50/50 hover:bg-rose-50';
-                    else if (isAlready) rowBg = 'bg-blue-50/40 hover:bg-blue-50';
+                    if (isStopped) rowBg = 'bg-rose-50 group-hover/row:bg-rose-100/70';
+                    else if (isAlready) rowBg = 'bg-blue-50 group-hover/row:bg-blue-100/70';
                   }
 
                   return (
-                    <tr key={st.id} className={`${rowBg} transition-colors`}>
+                    <tr key={st.id} className={`group/row ${rowBg} transition-colors`}>
                       {canBulk && (
-                        <td className="py-2.5 px-2 border-r border-slate-200 text-center">
+                        <td
+                          style={isCheckFrozen ? { left: checkLeftPx } : undefined}
+                          className={`py-2.5 px-2 border-b border-r border-slate-200 text-center w-[40px] min-w-[40px] max-w-[40px] ${rowBg} transition-colors ${
+                            isCheckFrozen ? 'sticky z-10 print:static' : ''
+                          }`}
+                        >
                           <input
                             type="checkbox"
                             checked={isSelected}
@@ -2087,20 +2242,35 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                           />
                         </td>
                       )}
-                      <td className="py-2.5 px-3 border-r border-slate-200 text-center font-mono font-medium text-slate-600">
+                      <td
+                        style={isIdFrozen ? { left: idLeftPx } : undefined}
+                        className={`py-2.5 px-2 border-b border-r border-slate-200 text-center font-mono font-medium text-slate-600 w-[52px] min-w-[52px] max-w-[52px] ${rowBg} transition-colors ${
+                          isIdFrozen ? `sticky z-10 print:static print:shadow-none ${freezeLeft === 'id' ? stickyLeftShadow : ''}` : ''
+                        }`}
+                      >
                         {index + 1}
                       </td>
-                      <td className="py-2.5 px-3 border-r border-slate-200 text-center font-mono font-bold text-slate-800">
+                      <td
+                        style={isCodeFrozen ? { left: codeLeftPx } : undefined}
+                        className={`py-2.5 px-2 border-b border-r border-slate-200 text-center font-mono font-bold text-slate-800 w-[118px] min-w-[118px] max-w-[118px] ${rowBg} transition-colors ${
+                          isCodeFrozen ? `sticky z-10 print:static print:shadow-none ${freezeLeft === 'studentCode' ? stickyLeftShadow : ''}` : ''
+                        }`}
+                      >
                         <button
                           type="button"
                           onClick={() => handleOpenStudentDetails(st)}
-                          className="hover:text-blue-600 hover:underline transition-colors cursor-pointer"
+                          className="hover:text-blue-600 hover:underline transition-colors cursor-pointer break-all"
                           title="មើលព័ត៌មានលម្អិត & ប្រវត្តិវិក្កយបត្រ (View Details & Invoices)"
                         >
                           {st.studentCode}
                         </button>
                       </td>
-                      <td className="py-2.5 px-4 border-r border-slate-200 font-khmer font-bold text-slate-900">
+                      <td
+                        style={isNameFrozen ? { left: nameLeftPx } : undefined}
+                        className={`py-2.5 px-3 border-b border-r border-slate-200 font-khmer font-bold text-slate-900 w-[175px] min-w-[175px] ${rowBg} transition-colors ${
+                          isNameFrozen ? `sticky z-10 print:static print:shadow-none ${freezeLeft === 'name' ? stickyLeftShadow : ''}` : ''
+                        }`}
+                      >
                         <button
                           type="button"
                           onClick={() => handleOpenStudentDetails(st)}
@@ -2113,7 +2283,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                           )}
                         </button>
                       </td>
-                      <td className="py-2.5 px-3 border-r border-slate-200 text-center">
+                      <td className="py-2.5 px-3 border-b border-r border-slate-200 text-center">
                         <span
                           className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
                             st.gender === 'Female'
@@ -2124,10 +2294,10 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                           {st.gender}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 border-r border-slate-200 text-center font-medium text-slate-600">
+                      <td className="py-2.5 px-3 border-b border-r border-slate-200 text-center font-medium text-slate-600">
                         {st.note}
                       </td>
-                      <td className="py-2.5 px-3 border-r border-slate-200 text-center font-medium">
+                      <td className="py-2.5 px-3 border-b border-r border-slate-200 text-center font-medium">
                         <span
                           className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
                             isPaid
@@ -2142,21 +2312,21 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                           {st.feesGroup}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 border-r border-slate-200 text-center font-mono text-[11px] text-slate-600">
+                      <td className="py-2.5 px-3 border-b border-r border-slate-200 text-center font-mono text-[11px] text-slate-600 whitespace-nowrap">
                         {st.startDate}
                       </td>
-                      <td className="py-2.5 px-3 border-r border-slate-200 text-center font-mono text-[11px]">
+                      <td className="py-2.5 px-3 border-b border-r border-slate-200 text-center font-mono text-[11px] whitespace-nowrap">
                         <span className={!isPaid && !isAlready && !isStopped ? 'text-rose-600 font-bold' : 'text-slate-700'}>
                           {st.paymentDate}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 border-r border-slate-200 text-center font-semibold text-slate-800">
+                      <td className="py-2.5 px-3 border-b border-r border-slate-200 text-center font-semibold text-slate-800">
                         {st.caseType}
                       </td>
-                      <td className="py-2.5 px-3 border-r border-slate-200 text-center font-mono text-xs font-bold text-slate-700">
+                      <td className="py-2.5 px-3 border-b border-r border-slate-200 text-center font-mono text-xs font-bold text-slate-700 whitespace-nowrap">
                         {st.paidBy}
                       </td>
-                      <td className="py-2.5 px-4 border-r border-slate-200 text-right font-mono font-bold tabular-nums">
+                      <td className="py-2.5 px-4 border-b border-r border-slate-200 text-right font-mono font-bold tabular-nums whitespace-nowrap">
                         <div className="flex flex-col items-end">
                           <span className={isPaid ? 'text-emerald-700 text-sm font-bold' : 'text-slate-400'}>
                             {st.cash > 0 ? `$ ${st.cash.toFixed(2)}` : '$ -'}
@@ -2168,7 +2338,11 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                           )}
                         </div>
                       </td>
-                      <td className="py-2.5 px-3 text-center no-print">
+                      <td
+                        className={`py-2.5 px-3 border-b border-slate-200 text-center no-print ${rowBg} transition-colors ${
+                          freezeActions ? `sticky right-0 z-10 ${stickyRightShadow}` : ''
+                        }`}
+                      >
                         <div className="flex items-center justify-center gap-1.5">
                           <button
                             type="button"
@@ -2183,7 +2357,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                             <button
                               onClick={() => handleOpenQuickPay(st)}
                               title={isPaid ? "បង់បន្ថែម / បង់ច្រើនខែ (Pay Advance / Multi-month)" : "បង់ប្រាក់ថ្លៃសិក្សា (Pay Tuition Fee)"}
-                              className={`px-2.5 py-1 rounded-md font-bold text-[10px] flex items-center gap-1 shadow-2xs font-khmer transition-all ${
+                              className={`px-2.5 py-1 rounded-md font-bold text-[10px] flex items-center gap-1 shadow-2xs font-khmer transition-all whitespace-nowrap ${
                                 isPaid
                                   ? 'bg-blue-600 hover:bg-blue-700 text-white'
                                   : 'bg-emerald-600 hover:bg-emerald-700 text-white'
@@ -2198,7 +2372,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                             <button
                               onClick={() => handleOpenInvoice(st)}
                               title="មើល & បោះពុម្ពវិក្កយបត្រ (View & Print Invoice)"
-                              className="px-2 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-[10px] flex items-center gap-1 font-khmer transition-all"
+                              className="px-2 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-[10px] flex items-center gap-1 font-khmer transition-all whitespace-nowrap"
                             >
                               <Receipt className="w-3 h-3 text-indigo-600" />
                               <span>វិក្កយបត្រ</span>
@@ -2251,14 +2425,18 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
               )}
             </tbody>
             <tfoot>
-              <tr className="bg-amber-300 font-bold text-slate-900 border-t-2 border-amber-500">
-                <td colSpan={currentUser.role === 'admin' ? 11 : 10} className="py-2.5 px-4 text-right border-r border-amber-400 uppercase tracking-wide font-khmer">
+              <tr className="bg-amber-300 font-bold text-slate-900">
+                <td colSpan={canBulk ? 11 : 10} className="py-2.5 px-4 text-right border-t-2 border-r border-amber-500 uppercase tracking-wide font-khmer bg-amber-300">
                   {t('សរុបទឹកប្រាក់ប្រមូលបាន (Total Collected)', 'Total Collected')}:
                 </td>
-                <td className="py-2.5 px-4 text-right font-mono tabular-nums text-base border-r border-amber-400 text-slate-950 font-black">
+                <td className="py-2.5 px-4 text-right font-mono tabular-nums text-base border-t-2 border-r border-amber-500 text-slate-950 font-black bg-amber-300 whitespace-nowrap">
                   $ {totalCashCollected.toFixed(2)}
                 </td>
-                <td className="no-print"></td>
+                <td
+                  className={`border-t-2 border-amber-500 bg-amber-300 no-print ${
+                    freezeActions ? `sticky right-0 z-10 ${stickyRightShadow}` : ''
+                  }`}
+                ></td>
               </tr>
             </tfoot>
           </table>
