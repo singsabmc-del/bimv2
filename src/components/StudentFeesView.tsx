@@ -1,7 +1,7 @@
 import { TUITION_CASES, caseRate, caseOptionLabel, fullFeeOf } from '../utils/tuition';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
-import { computeMonthlyFeeSummary } from '../utils/feeSummary';
+import { computeMonthlyFeeSummary, resolveStudentMonthStatus, type StudentMonthStatus } from '../utils/feeSummary';
 import { StudentFeeRecord, StudentFeePaymentItem, MONTH_NAMES, MONTH_NAMES_KH } from '../types';
 import {
   Search,
@@ -384,59 +384,87 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
   const [newClassName, setNewClassName] = useState('');
   const [newClassPeriod, setNewClassPeriod] = useState(`01.10.${globalYear} _ 31.10.${globalYear}`);
 
-  // Filter students based on all filter parameters
-  const filteredStudents = (currentClass?.students || []).filter((st) => {
-    // Search by Name or Student ID/Code
-    const matchesSearch =
-      st.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (st.latinName && st.latinName.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      st.studentCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      st.id.toString() === searchQuery.trim();
+  // Resolve each student's fee status for the currently selected study month (globalMonth + globalYear)
+  const monthStatusMap = useMemo(() => {
+    const map = new Map<number, StudentMonthStatus>();
+    const fullFee = currentClass ? fullFeeOf(currentClass) : undefined;
+    (currentClass?.students || []).forEach((st) => {
+      map.set(st.id, resolveStudentMonthStatus(st, globalMonth, globalYear, fullFee));
+    });
+    return map;
+  }, [currentClass, globalMonth, globalYear]);
 
-    // Case filter
-    const matchesCase =
-      filterCase === 'all' || st.caseType.toLowerCase() === filterCase.toLowerCase();
+  // Filter students based on all filter parameters (scoped to the selected month)
+  const filteredStudents = useMemo(() => {
+    return (currentClass?.students || []).filter((st) => {
+      const ms = monthStatusMap.get(st.id);
+      const effectivePaidBy = ms ? ms.paidBy : st.paidBy;
+      const effectiveStatus = ms ? ms.status : 'unpaid';
 
-    // Gender filter
-    const matchesGender =
-      filterGender === 'all' || st.gender === filterGender;
+      // Search by Name or Student ID/Code
+      const matchesSearch =
+        st.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (st.latinName && st.latinName.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        st.studentCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        st.id.toString() === searchQuery.trim();
 
-    // Payment Method filter
-    const matchesPaidBy =
-      filterPaidBy === 'all' || st.paidBy === filterPaidBy;
+      // Case filter
+      const matchesCase =
+        filterCase === 'all' || st.caseType.toLowerCase() === filterCase.toLowerCase();
 
-    // Month filter
-    const matchesMonth =
-      filterMonth === 'all' || st.feesGroup.toLowerCase() === filterMonth.toLowerCase();
+      // Gender filter
+      const matchesGender =
+        filterGender === 'all' || st.gender === filterGender;
 
-    // Payment Status filter
-    let matchesStatus = true;
-    if (filterStatus === 'paid') {
-      matchesStatus = st.cash > 0 && !st.feesGroup.toLowerCase().includes('stop');
-    } else if (filterStatus === 'unpaid') {
-      matchesStatus = st.cash === 0 && !st.feesGroup.toLowerCase().includes('stop') && !st.feesGroup.toLowerCase().includes('already');
-    } else if (filterStatus === 'prepaid') {
-      matchesStatus = st.feesGroup.toLowerCase().includes('already');
-    } else if (filterStatus === 'stopped') {
-      matchesStatus = st.feesGroup.toLowerCase().includes('stop');
-    }
+      // Payment Method filter (for selected month)
+      const matchesPaidBy =
+        filterPaidBy === 'all' || effectivePaidBy === filterPaidBy;
 
-    return matchesSearch && matchesCase && matchesGender && matchesPaidBy && matchesMonth && matchesStatus;
-  });
+      // Legacy month text filter (kept compatible if ever set)
+      const matchesMonth =
+        filterMonth === 'all' || (ms ? ms.label.toLowerCase() === filterMonth.toLowerCase() : st.feesGroup.toLowerCase() === filterMonth.toLowerCase());
 
-  // Sort students based on sortField and sortDirection
+      // Payment Status filter (for selected month)
+      let matchesStatus = true;
+      if (filterStatus === 'paid') {
+        matchesStatus = effectiveStatus === 'paid';
+      } else if (filterStatus === 'unpaid') {
+        matchesStatus = effectiveStatus === 'unpaid';
+      } else if (filterStatus === 'prepaid') {
+        matchesStatus = effectiveStatus === 'prepaid';
+      } else if (filterStatus === 'stopped') {
+        matchesStatus = effectiveStatus === 'stopped';
+      } else if (filterStatus === 'free') {
+        matchesStatus = effectiveStatus === 'free';
+      }
+
+      return matchesSearch && matchesCase && matchesGender && matchesPaidBy && matchesMonth && matchesStatus;
+    });
+  }, [currentClass, monthStatusMap, searchQuery, filterCase, filterGender, filterPaidBy, filterMonth, filterStatus]);
+
+  // Sort students based on sortField and sortDirection (using selected month values)
   const sortedStudents = useMemo(() => {
     if (!sortField) return filteredStudents;
     return [...filteredStudents].sort((a, b) => {
+      const msa = monthStatusMap.get(a.id);
+      const msb = monthStatusMap.get(b.id);
       let result = 0;
       if (sortField === 'cash') {
-        result = (Number(a.cash) || 0) - (Number(b.cash) || 0);
+        result = (msa ? msa.cash : Number(a.cash) || 0) - (msb ? msb.cash : Number(b.cash) || 0);
       } else if (sortField === 'id') {
         result = (Number(a.id) || 0) - (Number(b.id) || 0);
-      } else if (sortField === 'startDate' || sortField === 'paymentDate') {
-        const aIso = toISODate(a[sortField]);
-        const bIso = toISODate(b[sortField]);
+      } else if (sortField === 'startDate') {
+        const aIso = toISODate(a.startDate);
+        const bIso = toISODate(b.startDate);
         result = aIso.localeCompare(bIso);
+      } else if (sortField === 'paymentDate') {
+        const aIso = toISODate(msa ? msa.paymentDate : a.paymentDate);
+        const bIso = toISODate(msb ? msb.paymentDate : b.paymentDate);
+        result = aIso.localeCompare(bIso);
+      } else if (sortField === 'feesGroup') {
+        result = (msa ? msa.label : a.feesGroup || '').localeCompare(msb ? msb.label : b.feesGroup || '', undefined, { numeric: true, sensitivity: 'base' });
+      } else if (sortField === 'paidBy') {
+        result = (msa ? msa.paidBy : a.paidBy || '').localeCompare(msb ? msb.paidBy : b.paidBy || '', undefined, { numeric: true, sensitivity: 'base' });
       } else {
         const aStr = (a[sortField] || '').toString();
         const bStr = (b[sortField] || '').toString();
@@ -444,7 +472,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
       }
       return sortDirection === 'asc' ? result : -result;
     });
-  }, [filteredStudents, sortField, sortDirection]);
+  }, [filteredStudents, sortField, sortDirection, monthStatusMap]);
 
   const renderSortIndicator = (field: StudentSortField) => {
     if (sortField !== field) {
@@ -705,10 +733,15 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
     return <div className="p-8 text-center text-slate-500 font-khmer">មិនមានទិន្នន័យថ្នាក់រៀនទេ</div>;
   }
 
-  const collectionRate = currentClass.targetCollectionRate;
-  const totalCashCollected = currentClass.totalCollectedCash;
   // Official summary follows the month chosen in the filter
   const monthlySummary = computeMonthlyFeeSummary(currentClass.students || [], globalMonth, globalYear, fullFeeOf(currentClass));
+  const collectionRate = monthlySummary.collectionRate;
+  const totalCashCollected = monthlySummary.totalCollected;
+  const displayedCashTotal = sortedStudents.reduce((sum, st) => {
+    const ms = monthStatusMap.get(st.id);
+    if (!ms) return sum + (Number(st.cash) || 0);
+    return sum + (ms.status === 'paid' || ms.status === 'prepaid' ? ms.cash : 0);
+  }, 0);
 
   // ---------- Bulk actions on selected students ----------
   const canBulk = !!permissions.canEdit;
@@ -1761,6 +1794,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
               <option value="unpaid">{t('មិនទាន់បង់ (Unpaid)', 'Unpaid')}</option>
               <option value="prepaid">{t('បង់ពីខែមុន (Prepaid)', 'Prepaid')}</option>
               <option value="stopped">{t('ឈប់រៀន (Stopped)', 'Stopped')}</option>
+              <option value="free">{t('មិនគិតថ្លៃ (Free)', 'Free')}</option>
             </select>
           </div>
 
@@ -2210,9 +2244,18 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                 </tr>
               ) : (
                 sortedStudents.map((st, index) => {
-                  const isPaid = st.cash > 0;
-                  const isStopped = st.feesGroup.toLowerCase().includes('stop');
-                  const isAlready = st.feesGroup.toLowerCase().includes('already');
+                  const ms = monthStatusMap.get(st.id);
+                  const monthStatus = ms ? ms.status : 'unpaid';
+                  const isPaid = monthStatus === 'paid';
+                  const isAlready = monthStatus === 'prepaid';
+                  const isStopped = monthStatus === 'stopped';
+                  const isFree = monthStatus === 'free';
+                  const isCovered = isPaid || isAlready;
+                  const displayLabel = ms ? ms.label : st.feesGroup;
+                  const displayPaymentDate = ms ? ms.paymentDate : st.paymentDate;
+                  const displayPaidBy = ms ? ms.paidBy : st.paidBy;
+                  const displayCash = ms ? ms.cash : st.cash;
+                  const displayMonthsCount = ms ? ms.monthsCount : 0;
                   const isSelected = selectedStudentIds.includes(st.id);
 
                   let rowBg = isSelected ? 'bg-amber-100' : 'bg-white group-hover/row:bg-amber-50';
@@ -2306,34 +2349,36 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                               ? 'bg-rose-100 text-rose-800'
                               : isAlready
                               ? 'bg-blue-100 text-blue-800'
+                              : isFree
+                              ? 'bg-slate-100 text-slate-700'
                               : 'bg-amber-100 text-amber-800'
                           }`}
                         >
-                          {st.feesGroup}
+                          {displayLabel}
                         </span>
                       </td>
                       <td className="py-2.5 px-3 border-b border-r border-slate-200 text-center font-mono text-[11px] text-slate-600 whitespace-nowrap">
                         {st.startDate}
                       </td>
                       <td className="py-2.5 px-3 border-b border-r border-slate-200 text-center font-mono text-[11px] whitespace-nowrap">
-                        <span className={!isPaid && !isAlready && !isStopped ? 'text-rose-600 font-bold' : 'text-slate-700'}>
-                          {st.paymentDate}
+                        <span className={!isCovered && !isStopped && !isFree ? 'text-rose-600 font-bold' : 'text-slate-700'}>
+                          {displayPaymentDate}
                         </span>
                       </td>
                       <td className="py-2.5 px-3 border-b border-r border-slate-200 text-center font-semibold text-slate-800">
                         {st.caseType}
                       </td>
                       <td className="py-2.5 px-3 border-b border-r border-slate-200 text-center font-mono text-xs font-bold text-slate-700 whitespace-nowrap">
-                        {st.paidBy}
+                        {displayPaidBy}
                       </td>
                       <td className="py-2.5 px-4 border-b border-r border-slate-200 text-right font-mono font-bold tabular-nums whitespace-nowrap">
                         <div className="flex flex-col items-end">
-                          <span className={isPaid ? 'text-emerald-700 text-sm font-bold' : 'text-slate-400'}>
-                            {st.cash > 0 ? `$ ${st.cash.toFixed(2)}` : '$ -'}
+                          <span className={isPaid ? 'text-emerald-700 text-sm font-bold' : isAlready ? 'text-blue-700 text-sm font-bold' : 'text-slate-400'}>
+                            {displayCash > 0 ? `$ ${displayCash.toFixed(2)}` : '$ -'}
                           </span>
-                          {st.feeHistory && st.feeHistory.length > 0 && st.feeHistory[0].monthsCount && st.feeHistory[0].monthsCount > 1 && (
+                          {displayMonthsCount > 1 && (
                             <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-800 text-[9px] font-bold font-khmer">
-                              {st.feeHistory[0].monthsCount} ខែ
+                              {displayMonthsCount} ខែ
                             </span>
                           )}
                         </div>
@@ -2353,22 +2398,22 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                             <Eye className="w-3.5 h-3.5" />
                           </button>
 
-                          {permissions.canCollectFee && !isStopped && (
+                          {permissions.canCollectFee && !isStopped && !isFree && (
                             <button
                               onClick={() => handleOpenQuickPay(st)}
-                              title={isPaid ? "បង់បន្ថែម / បង់ច្រើនខែ (Pay Advance / Multi-month)" : "បង់ប្រាក់ថ្លៃសិក្សា (Pay Tuition Fee)"}
+                              title={isCovered ? "បង់បន្ថែម / បង់ច្រើនខែ (Pay Advance / Multi-month)" : "បង់ប្រាក់ថ្លៃសិក្សា (Pay Tuition Fee)"}
                               className={`px-2.5 py-1 rounded-md font-bold text-[10px] flex items-center gap-1 shadow-2xs font-khmer transition-all whitespace-nowrap ${
-                                isPaid
+                                isCovered
                                   ? 'bg-blue-600 hover:bg-blue-700 text-white'
                                   : 'bg-emerald-600 hover:bg-emerald-700 text-white'
                               }`}
                             >
                               <DollarSign className="w-3 h-3" />
-                              <span>{isPaid ? 'បង់បន្ត' : 'បង់ប្រាក់'}</span>
+                              <span>{isCovered ? 'បង់បន្ត' : 'បង់ប្រាក់'}</span>
                             </button>
                           )}
 
-                          {(isPaid || (st.feeHistory && st.feeHistory.length > 0)) && (
+                          {(isCovered || (st.feeHistory && st.feeHistory.length > 0)) && (
                             <button
                               onClick={() => handleOpenInvoice(st)}
                               title="មើល & បោះពុម្ពវិក្កយបត្រ (View & Print Invoice)"
@@ -2427,10 +2472,10 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
             <tfoot>
               <tr className="bg-amber-300 font-bold text-slate-900">
                 <td colSpan={canBulk ? 11 : 10} className="py-2.5 px-4 text-right border-t-2 border-r border-amber-500 uppercase tracking-wide font-khmer bg-amber-300">
-                  {t('សរុបទឹកប្រាក់ប្រមូលបាន (Total Collected)', 'Total Collected')}:
+                  {t(`សរុបទឹកប្រាក់ខែ ${globalMonth} ${globalYear} (Paid + Prepaid)`, `Total for ${globalMonth} ${globalYear}`)}:
                 </td>
                 <td className="py-2.5 px-4 text-right font-mono tabular-nums text-base border-t-2 border-r border-amber-500 text-slate-950 font-black bg-amber-300 whitespace-nowrap">
-                  $ {totalCashCollected.toFixed(2)}
+                  $ {displayedCashTotal.toFixed(2)}
                 </td>
                 <td
                   className={`border-t-2 border-amber-500 bg-amber-300 no-print ${
@@ -2507,16 +2552,40 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                   </tr>
                 );
               })}
+              {monthlySummary.freeCount > 0 && (
+                <tr className="bg-slate-50/70">
+                  <td className="py-2 px-3 border-r border-slate-200 text-center font-mono text-slate-500">—</td>
+                  <td className="py-2 px-4 border-r border-slate-200 font-khmer font-semibold text-slate-600">
+                    សិស្សសិក្សាឥតគិតថ្លៃ (Free / Scholarship)
+                  </td>
+                  <td className="py-2 px-3 border-r border-slate-200 text-center font-mono tabular-nums text-slate-500">0</td>
+                  <td className="py-2 px-3 border-r border-slate-200 text-center font-mono tabular-nums text-slate-500">0</td>
+                  <td className="py-2 px-3 border-r border-slate-200 text-center font-mono tabular-nums text-slate-500">0</td>
+                  <td className="py-2 px-3 border-r border-slate-200 text-center font-mono tabular-nums font-bold text-slate-700">{monthlySummary.freeCount}</td>
+                  <td className="py-2 px-3 border-r border-slate-200 text-center font-mono font-bold tabular-nums text-slate-700">{monthlySummary.freeCount}</td>
+                  <td className="py-2 px-4 text-right font-mono font-bold tabular-nums text-slate-500">$ -</td>
+                </tr>
+              )}
             </tbody>
             <tfoot>
               <tr className="bg-amber-300 font-bold text-slate-900 border-t-2 border-amber-500">
                 <td colSpan={7} className="py-2 px-4 text-right border-r border-amber-400 uppercase tracking-wide font-khmer">
-                  Grand Total Collected
+                  Grand Total Collected ({globalMonth} {globalYear})
                 </td>
                 <td className="py-2 px-4 text-right font-mono tabular-nums text-sm font-black">
                   $ {monthlySummary.totalCollected.toFixed(2)}
                 </td>
               </tr>
+              {monthlySummary.prepaidCash > 0 && (
+                <tr className="bg-blue-50 font-bold text-blue-900 border-t border-blue-200 text-[11px]">
+                  <td colSpan={7} className="py-1.5 px-4 text-right border-r border-blue-200 font-khmer">
+                    សរុបគ្របដណ្តប់ខែ {globalMonth} {globalYear} (Paid + Prepaid) · {monthlySummary.collectionRate}%
+                  </td>
+                  <td className="py-1.5 px-4 text-right font-mono tabular-nums font-black">
+                    $ {monthlySummary.totalCovered.toFixed(2)}
+                  </td>
+                </tr>
+              )}
             </tfoot>
           </table>
         </div>
