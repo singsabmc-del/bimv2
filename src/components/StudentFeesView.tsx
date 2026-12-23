@@ -1422,8 +1422,8 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
   return (
     <div className="flex flex-col lg:flex-row gap-5 items-start w-full">
       {/* 1. VERTICAL SLICE: CLASS SELECTOR RAIL */}
-      <aside className={`transition-all duration-300 shrink-0 w-full ${isClassSliceOpen ? 'lg:w-64 xl:w-72' : 'lg:w-16'} no-print`}>
-        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3.5 sticky top-20 flex flex-col space-y-3">
+      <aside className={`transition-all duration-300 shrink-0 w-full ${isClassSliceOpen ? 'lg:w-64 xl:w-72' : 'lg:w-16'} lg:sticky lg:top-[76px] lg:self-start no-print`}>
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3.5 flex flex-col space-y-3 lg:max-h-[calc(100vh-92px)]">
           {/* Header of Vertical Slice */}
           <div className="flex items-center justify-between pb-2 border-b border-slate-100">
             <div className="flex items-center gap-2 min-w-0">
@@ -1494,7 +1494,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
               </div>
 
               {/* Scrollable Vertical Class Items with Drag-and-Drop */}
-              <div className="space-y-1.5 max-h-[calc(100vh-320px)] overflow-y-auto pr-1 no-scrollbar">
+              <div className="space-y-1.5 flex-1 min-h-0 max-h-[60vh] lg:max-h-none overflow-y-auto pr-1 no-scrollbar">
                 {filteredClasses.length === 0 ? (
                   <div className="py-6 text-center text-xs text-slate-400 font-khmer">
                     រកមិនឃើញថ្នាក់រៀនទេ

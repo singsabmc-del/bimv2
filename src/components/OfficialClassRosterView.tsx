@@ -656,8 +656,8 @@ export const OfficialClassRosterView: React.FC = () => {
       {/* 2. Main Two-Column Layout: Left Vertical Slice Class Rail + Right Roster Table */}
       <div className="flex flex-col lg:flex-row gap-5 items-start w-full">
         {/* VERTICAL SLICE: CLASS SELECTOR RAIL */}
-        <aside className={`transition-all duration-300 shrink-0 w-full ${isClassSliceOpen ? 'lg:w-64 xl:w-72' : 'lg:w-16'} no-print`}>
-          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3.5 sticky top-20 flex flex-col space-y-3">
+        <aside className={`transition-all duration-300 shrink-0 w-full ${isClassSliceOpen ? 'lg:w-64 xl:w-72' : 'lg:w-16'} lg:sticky lg:top-[76px] lg:self-start no-print`}>
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3.5 flex flex-col space-y-3 lg:max-h-[calc(100vh-92px)]">
             {/* Header */}
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2 min-w-0">
@@ -702,7 +702,7 @@ export const OfficialClassRosterView: React.FC = () => {
                 </div>
 
                 {/* Class list vertical buttons */}
-                <div className="space-y-1.5 max-h-[calc(100vh-280px)] overflow-y-auto no-scrollbar pt-1">
+                <div className="space-y-1.5 flex-1 min-h-0 max-h-[60vh] lg:max-h-none overflow-y-auto no-scrollbar pt-1">
                   {/* School Classes */}
                   {filteredClasses.map((cls, idx) => {
                     const isSelected = selectedRosterSource === cls.classId;
