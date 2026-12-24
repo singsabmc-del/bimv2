@@ -184,8 +184,11 @@ export const DailyMaterialsView: React.FC<DailyMaterialsViewProps> = ({ onPrintR
   };
 
   // New Month Form
-  const [newMonthName, setNewMonthName] = useState<string>('November');
-  const [newMonthYear, setNewMonthYear] = useState<number>(2026);
+  const [newMonthName, setNewMonthName] = useState<string>(() => MONTH_NAMES[(new Date().getMonth() + 1) % 12]);
+  const [newMonthYear, setNewMonthYear] = useState<number>(() => {
+    const d = new Date();
+    return d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear();
+  });
 
   // Quick Sale Form (Correct input field types)
   const [saleItemId, setSaleItemId] = useState<number>(dailyMaterials.items[0]?.id || 1);

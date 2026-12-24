@@ -462,9 +462,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return getStoredItemWithFallback<Language>(`${STORAGE_PREFIX}_LANG`, 'LANG', 'km');
   });
 
-  // Global Period Selection (default: October 2026 - active school month)
-  const [globalMonth, setGlobalMonth] = useState<string>('October');
-  const [globalYear, setGlobalYear] = useState<number>(2026);
+  // Global Period Selection (auto-select current month & year)
+  const initialNow = useMemo(() => new Date(), []);
+  const currentCalendarMonth = MONTH_NAMES[initialNow.getMonth()] || 'October';
+  const currentCalendarYear = initialNow.getFullYear();
+  const currentCalendarMonthKey = `${currentCalendarMonth} ${currentCalendarYear}`;
+  const [globalMonth, setGlobalMonth] = useState<string>(currentCalendarMonth);
+  const [globalYear, setGlobalYear] = useState<number>(currentCalendarYear);
 
   // Users & Auth (Fixed auto-login & session persistence)
   const [users, setUsers] = useState<UserProfile[]>(() => {
@@ -917,13 +921,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Multi-Month Materials Store
   const [materialsHistory, setMaterialsHistory] = useState<{ [key: string]: DailyMaterialsReport }>(() => {
-    return getStoredItemWithFallback(`${STORAGE_PREFIX}_MAT_HISTORY_STORE`, 'MAT_HISTORY_STORE', {
-      'September 2026': INITIAL_DAILY_MATERIALS_REPORT,
-      'October 2026': createDefaultMaterialsReport('October', 2026),
-      'November 2026': createDefaultMaterialsReport('November', 2026),
-    });
+    const stored = getStoredItemWithFallback<{ [key: string]: DailyMaterialsReport }>(
+      `${STORAGE_PREFIX}_MAT_HISTORY_STORE`,
+      'MAT_HISTORY_STORE',
+      {
+        'September 2026': INITIAL_DAILY_MATERIALS_REPORT,
+        'October 2026': createDefaultMaterialsReport('October', 2026),
+        'November 2026': createDefaultMaterialsReport('November', 2026),
+      }
+    );
+    if (!stored[currentCalendarMonthKey]) {
+      return { ...stored, [currentCalendarMonthKey]: createDefaultMaterialsReport(currentCalendarMonth, currentCalendarYear) };
+    }
+    return stored;
   });
-  const [selectedMaterialsMonth, setSelectedMaterialsMonth] = useState<string>('October 2026');
+  const [selectedMaterialsMonth, setSelectedMaterialsMonth] = useState<string>(currentCalendarMonthKey);
 
   // Material Sales Transactions
   const [materialSalesHistory, setMaterialSalesHistory] = useState<MaterialSaleTransaction[]>(() => {
@@ -932,23 +944,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Multi-Month Canteen History
   const [canteenHistory, setCanteenHistory] = useState<{ [key: string]: CanteenReport }>(() => {
-    return getStoredItemWithFallback(`${STORAGE_PREFIX}_CANTEEN_HIST`, 'CANTEEN_HIST', {
-      'September 2026': INITIAL_CANTEEN_REPORT,
-      'October 2026': INITIAL_OCTOBER_CANTEEN_REPORT,
-      'November 2026': createDefaultCanteenReport('November', 2026),
-    });
+    const stored = getStoredItemWithFallback<{ [key: string]: CanteenReport }>(
+      `${STORAGE_PREFIX}_CANTEEN_HIST`,
+      'CANTEEN_HIST',
+      {
+        'September 2026': INITIAL_CANTEEN_REPORT,
+        'October 2026': INITIAL_OCTOBER_CANTEEN_REPORT,
+        'November 2026': createDefaultCanteenReport('November', 2026),
+      }
+    );
+    if (!stored[currentCalendarMonthKey]) {
+      return { ...stored, [currentCalendarMonthKey]: createDefaultCanteenReport(currentCalendarMonth, currentCalendarYear) };
+    }
+    return stored;
   });
-  const [selectedCanteenMonth, setSelectedCanteenMonth] = useState<string>('October 2026');
+  const [selectedCanteenMonth, setSelectedCanteenMonth] = useState<string>(currentCalendarMonthKey);
 
   // Multi-Month Uniform Store
   const [uniformHistory, setUniformHistory] = useState<{ [key: string]: UniformReport }>(() => {
-    return getStoredItemWithFallback(`${STORAGE_PREFIX}_UNIFORM_HIST_STORE`, 'UNIFORM_HIST_STORE', {
-      'September 2026': INITIAL_UNIFORM_REPORT,
-      'October 2026': createDefaultUniformReport('October', 2026),
-      'November 2026': createDefaultUniformReport('November', 2026),
-    });
+    const stored = getStoredItemWithFallback<{ [key: string]: UniformReport }>(
+      `${STORAGE_PREFIX}_UNIFORM_HIST_STORE`,
+      'UNIFORM_HIST_STORE',
+      {
+        'September 2026': INITIAL_UNIFORM_REPORT,
+        'October 2026': createDefaultUniformReport('October', 2026),
+        'November 2026': createDefaultUniformReport('November', 2026),
+      }
+    );
+    if (!stored[currentCalendarMonthKey]) {
+      return { ...stored, [currentCalendarMonthKey]: createDefaultUniformReport(currentCalendarMonth, currentCalendarYear) };
+    }
+    return stored;
   });
-  const [selectedUniformMonth, setSelectedUniformMonth] = useState<string>('October 2026');
+  const [selectedUniformMonth, setSelectedUniformMonth] = useState<string>(currentCalendarMonthKey);
 
   // Uniform Sales Transactions
   const [uniformSalesHistory, setUniformSalesHistory] = useState<UniformSaleTransaction[]>(() => {
@@ -1491,16 +1519,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             setCurrentBranchId(serverData.currentBranchId);
           }
           if (serverData.materialsHistory && Object.keys(serverData.materialsHistory).length > 0) {
-            setMaterialsHistory(serverData.materialsHistory);
+            setMaterialsHistory(
+              serverData.materialsHistory[currentCalendarMonthKey]
+                ? serverData.materialsHistory
+                : { ...serverData.materialsHistory, [currentCalendarMonthKey]: createDefaultMaterialsReport(currentCalendarMonth, currentCalendarYear) }
+            );
           }
           if (serverData.materialSalesHistory && Array.isArray(serverData.materialSalesHistory)) {
             setMaterialSalesHistory(serverData.materialSalesHistory);
           }
           if (serverData.canteenHistory && Object.keys(serverData.canteenHistory).length > 0) {
-            setCanteenHistory(serverData.canteenHistory);
+            setCanteenHistory(
+              serverData.canteenHistory[currentCalendarMonthKey]
+                ? serverData.canteenHistory
+                : { ...serverData.canteenHistory, [currentCalendarMonthKey]: createDefaultCanteenReport(currentCalendarMonth, currentCalendarYear) }
+            );
           }
           if (serverData.uniformHistory && Object.keys(serverData.uniformHistory).length > 0) {
-            setUniformHistory(serverData.uniformHistory);
+            setUniformHistory(
+              serverData.uniformHistory[currentCalendarMonthKey]
+                ? serverData.uniformHistory
+                : { ...serverData.uniformHistory, [currentCalendarMonthKey]: createDefaultUniformReport(currentCalendarMonth, currentCalendarYear) }
+            );
           }
           if (serverData.uniformSalesHistory && Array.isArray(serverData.uniformSalesHistory)) {
             setUniformSalesHistory(serverData.uniformSalesHistory);
@@ -3823,6 +3863,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Active Materials Report (Multi-Month)
   const currentMaterialsReport: DailyMaterialsReport =
     materialsHistory[selectedMaterialsMonth] ||
+    materialsHistory[currentCalendarMonthKey] ||
     materialsHistory['October 2026'] ||
     Object.values(materialsHistory)[0];
 
@@ -3943,6 +3984,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Canteen Vendor Attendance & Monthly History
   const currentCanteenReport =
     canteenHistory[selectedCanteenMonth] ||
+    canteenHistory[currentCalendarMonthKey] ||
     canteenHistory['October 2026'] ||
     Object.values(canteenHistory)[0];
 
@@ -4292,6 +4334,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Multi-Month Uniform Sales Store
   const currentUniformReport: UniformReport =
     uniformHistory[selectedUniformMonth] ||
+    uniformHistory[currentCalendarMonthKey] ||
     uniformHistory['October 2026'] ||
     Object.values(uniformHistory)[0];
 

@@ -136,8 +136,11 @@ export const CanteenVendorsView: React.FC<CanteenVendorsViewProps> = ({ onPrintR
 
   // New Month Modal
   const [isNewMonthOpen, setIsNewMonthOpen] = useState(false);
-  const [newMonthName, setNewMonthName] = useState('November');
-  const [newYear, setNewYear] = useState<number>(2026);
+  const [newMonthName, setNewMonthName] = useState<string>(() => MONTH_NAMES[(new Date().getMonth() + 1) % 12]);
+  const [newYear, setNewYear] = useState<number>(() => {
+    const d = new Date();
+    return d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear();
+  });
 
   // Month Sorting & Drag-Drop State
   const [monthSortMode, setMonthSortMode] = useState<CanteenMonthSortMode>(() => {

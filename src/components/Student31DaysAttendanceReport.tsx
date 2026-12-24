@@ -75,10 +75,10 @@ export const Student31DaysAttendanceReport: React.FC<Student31DaysAttendanceRepo
   }, [defaultClassId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [selectedMonth, setSelectedMonth] = useState<string>(
-    defaultMonth || globalMonth || 'October'
+    defaultMonth || globalMonth || MONTH_NAMES[new Date().getMonth()] || 'October'
   );
   const [selectedYear, setSelectedYear] = useState<number>(
-    defaultYear || globalYear || 2026
+    defaultYear || globalYear || new Date().getFullYear()
   );
 
   const [searchQuery, setSearchQuery] = useState('');

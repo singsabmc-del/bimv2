@@ -105,8 +105,11 @@ export const UniformSalesView: React.FC<UniformSalesViewProps> = ({ onPrintRepor
   const [cellInputValue, setCellInputValue] = useState<string>('');
 
   // New Month Form
-  const [newMonthName, setNewMonthName] = useState<string>('November');
-  const [newMonthYear, setNewMonthYear] = useState<number>(2026);
+  const [newMonthName, setNewMonthName] = useState<string>(() => MONTH_NAMES[(new Date().getMonth() + 1) % 12]);
+  const [newMonthYear, setNewMonthYear] = useState<number>(() => {
+    const d = new Date();
+    return d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear();
+  });
 
   // Month Sorting & Drag-Drop State
   const [monthSortMode, setMonthSortMode] = useState<UniformMonthSortMode>(() => {
