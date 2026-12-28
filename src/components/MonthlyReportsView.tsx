@@ -1,7 +1,7 @@
 import { fullFeeOf, isFreeCase } from '../utils/tuition';
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
-import { computeMonthlyFeeSummary } from '../utils/feeSummary';
+import { computeMonthlyFeeSummary, resolveStudentMonthStatus } from '../utils/feeSummary';
 import {
   FileSpreadsheet,
   Printer,
@@ -339,41 +339,50 @@ export const MonthlyReportsView: React.FC<MonthlyReportsViewProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
-                    {reportPayableStudents.map((st, idx) => (
-                      <tr key={st.id} className="hover:bg-slate-50">
-                        <td className="py-2 px-3 text-center font-mono text-slate-500 border-r border-slate-100">
-                          {idx + 1}
-                        </td>
-                        <td className="py-2 px-3 font-mono font-bold text-slate-700 border-r border-slate-100">
-                          {st.studentCode}
-                        </td>
-                        <td className="py-2 px-3 font-bold font-khmer text-slate-900 border-r border-slate-100">
-                          {st.name} {st.latinName ? `(${st.latinName})` : ''}
-                        </td>
-                        <td className="py-2 px-3 font-khmer text-center border-r border-slate-100">
-                          {st.gender === 'Female' ? 'ស្រី' : 'ប្រុស'}
-                        </td>
-                        <td className="py-2 px-3 font-khmer border-r border-slate-100">
-                          {st.caseType}
-                        </td>
-                        <td className="py-2 px-3 font-khmer border-r border-slate-100">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                            st.cash > 0 ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'
-                          }`}>
-                            {st.feesGroup}
-                          </span>
-                        </td>
-                        <td className="py-2 px-3 font-mono border-r border-slate-100">
-                          {st.paymentDate || '-'}
-                        </td>
-                        <td className="py-2 px-3 font-mono text-center border-r border-slate-100">
-                          {st.paidBy}
-                        </td>
-                        <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">
-                          ${st.cash.toFixed(2)}
-                        </td>
-                      </tr>
-                    ))}
+                    {reportPayableStudents.map((st, idx) => {
+                      const ms = resolveStudentMonthStatus(st, globalMonth, globalYear, fullFeeOf(currentClass));
+                      const badgeCls =
+                        ms.status === 'paid'
+                          ? 'bg-emerald-50 text-emerald-800'
+                          : ms.status === 'prepaid'
+                          ? 'bg-blue-50 text-blue-800'
+                          : ms.status === 'stopped'
+                          ? 'bg-rose-50 text-rose-800'
+                          : 'bg-amber-50 text-amber-800';
+                      return (
+                        <tr key={st.id} className="hover:bg-slate-50">
+                          <td className="py-2 px-3 text-center font-mono text-slate-500 border-r border-slate-100">
+                            {idx + 1}
+                          </td>
+                          <td className="py-2 px-3 font-mono font-bold text-slate-700 border-r border-slate-100">
+                            {st.studentCode}
+                          </td>
+                          <td className="py-2 px-3 font-bold font-khmer text-slate-900 border-r border-slate-100">
+                            {st.name} {st.latinName ? `(${st.latinName})` : ''}
+                          </td>
+                          <td className="py-2 px-3 font-khmer text-center border-r border-slate-100">
+                            {st.gender === 'Female' ? 'ស្រី' : 'ប្រុស'}
+                          </td>
+                          <td className="py-2 px-3 font-khmer border-r border-slate-100">
+                            {st.caseType}
+                          </td>
+                          <td className="py-2 px-3 font-khmer border-r border-slate-100">
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${badgeCls}`}>
+                              {ms.label}
+                            </span>
+                          </td>
+                          <td className="py-2 px-3 font-mono border-r border-slate-100">
+                            {ms.paymentDate || '-'}
+                          </td>
+                          <td className="py-2 px-3 font-mono text-center border-r border-slate-100">
+                            {ms.paidBy}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">
+                            ${ms.cash.toFixed(2)}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

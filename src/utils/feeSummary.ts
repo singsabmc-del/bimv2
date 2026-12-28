@@ -26,8 +26,49 @@ const isTargetMonthEntry = (entry: string, monthLower: string, yearStr: string):
   if (!e) return false;
   if (e === `${monthLower} ${yearStr}` || e === monthLower) return true;
   const parts = e.split(/\s+/);
-  return parts.length >= 2 && parts[0] === monthLower && parts[parts.length - 1] === yearStr;
+  if (parts.length >= 2) {
+    const first = parts[0];
+    const last = parts[parts.length - 1];
+    if (last === yearStr && (first === monthLower || (first.length >= 3 && monthLower.startsWith(first)))) {
+      return true;
+    }
+  }
+  const mIdx = MONTH_INDEX[monthLower];
+  if (mIdx !== undefined) {
+    const shortMon = monthLower.slice(0, 3);
+    if (e === shortMon || e === `${shortMon} ${yearStr}`) return true;
+    const numStr = String(mIdx + 1);
+    const padStr = numStr.padStart(2, '0');
+    if (e === numStr || e === padStr || e === `${padStr}/${yearStr}` || e === `${yearStr}-${padStr}`) {
+      return true;
+    }
+  }
+  return false;
 };
+
+/**
+ * Check if a student's payment history already covers a given month string (e.g. "December 2026" or "December").
+ */
+export function isMonthPaidInHistory(
+  history: StudentFeePaymentItem[] | undefined,
+  monthWithOptionalYear: string,
+  fallbackYear?: number | string
+): boolean {
+  if (!history || history.length === 0) return false;
+  const parts = monthWithOptionalYear.trim().split(/\s+/);
+  const monthLower = (parts[0] || '').toLowerCase();
+  const yearStr = parts.length >= 2 ? parts[parts.length - 1] : String(fallbackYear || '');
+  if (!monthLower) return false;
+  return history.some((r) => {
+    const st = String(r.status || '').toLowerCase();
+    return (
+      st !== 'pending' &&
+      st !== 'unpaid' &&
+      st !== 'cancelled' &&
+      recordMonths(r).some((entry) => isTargetMonthEntry(entry, monthLower, yearStr))
+    );
+  });
+}
 
 const isDateInMonth = (dateStr: string | undefined, monthLower: string, yearStr: string): boolean => {
   if (!dateStr) return false;
@@ -174,7 +215,7 @@ export function resolveStudentMonthStatus(
   // 5. Default: unpaid for this month
   return {
     status: 'unpaid',
-    label: 'Unpaid',
+    label: `Unpaid (${month})`,
     cash: 0,
     expectedCash: expected,
     paidBy: '$ -',

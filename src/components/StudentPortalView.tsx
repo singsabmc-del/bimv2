@@ -37,6 +37,7 @@ import { StudentAdmissionModal } from './StudentAdmissionModal';
 import { StudentInvoiceHistoryTable } from './StudentInvoiceHistoryTable';
 import { StudentGeneralInfoDocument } from './StudentGeneralInfoDocument';
 import { isRecordForStudent } from '../utils/studentMatch';
+import { resolveStudentMonthStatus } from '../utils/feeSummary';
 
 export const StudentPortalView: React.FC = () => {
   const {
@@ -126,9 +127,12 @@ export const StudentPortalView: React.FC = () => {
       st.studentCode.toLowerCase().includes(searchStudentQuery.toLowerCase())
   );
 
-  const isPaid = (currentStudent?.cash ?? 0) > 0;
-  const isStopped = currentStudent?.feesGroup?.toLowerCase().includes('stop') ?? false;
-  const isAlready = currentStudent?.feesGroup?.toLowerCase().includes('already') ?? false;
+  const currentMonthStatus = currentStudent
+    ? resolveStudentMonthStatus(currentStudent, globalMonth, globalYear, fullFeeOf(currentStudentClass))
+    : null;
+  const isPaid = currentMonthStatus?.status === 'paid';
+  const isStopped = currentMonthStatus?.status === 'stopped';
+  const isAlready = currentMonthStatus?.status === 'prepaid';
 
   const studentIdentity = currentStudent
     ? {
@@ -202,8 +206,11 @@ export const StudentPortalView: React.FC = () => {
     e.preventDefault();
     if (!currentStudent || !currentStudentClass) return;
 
+    const targetMonth = payMonth || globalMonth;
     recordStudentPayment(currentStudentClass.classId, currentStudent.id, {
-      month: payMonth || globalMonth,
+      month: `${targetMonth} ${globalYear}`,
+      months: [`${targetMonth} ${globalYear}`],
+      monthsCount: 1,
       date: payDate,
       startDate: payStartDate || undefined,
       paidBy: payMethod,
@@ -481,16 +488,16 @@ export const StudentPortalView: React.FC = () => {
                     {isPaid ? (
                       <>
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>បានបង់រួចរាល់ (${currentStudent.cash.toFixed(2)})</span>
+                        <span>បានបង់ខែ {globalMonth} (${(currentMonthStatus?.cash ?? 0).toFixed(2)})</span>
                       </>
                     ) : isStopped ? (
                       <span>ឈប់រៀន / ប្ដូរថ្នាក់</span>
                     ) : isAlready ? (
-                      <span>បានបង់ពីខែមុនរួច</span>
+                      <span>បានបង់ពីខែមុនរួច ({globalMonth})</span>
                     ) : (
                       <>
                         <Clock className="w-3.5 h-3.5 text-amber-600" />
-                        <span>មិនទាន់បង់ (Unpaid)</span>
+                        <span>មិនទាន់បង់ខែ {globalMonth} (Unpaid)</span>
                       </>
                     )}
                   </span>
@@ -650,22 +657,22 @@ export const StudentPortalView: React.FC = () => {
                 </div>
 
                 <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
-                  <div className="text-xs text-slate-500 font-khmer">បានទូទាត់ (Collected)</div>
-                  <div className="text-xl font-bold font-mono text-emerald-700 mt-1">
-                    ${currentStudent.cash.toFixed(2)}
+                  <div className="text-xs text-slate-500 font-khmer">បានទូទាត់ខែ {globalMonth} (Collected)</div>
+                  <div className={`text-xl font-bold font-mono mt-1 ${(currentMonthStatus?.cash ?? 0) > 0 ? 'text-emerald-700' : 'text-slate-400'}`}>
+                    ${(currentMonthStatus?.cash ?? 0).toFixed(2)}
                   </div>
                   <div className="text-[11px] text-slate-400 font-mono mt-0.5">
-                    វិធីទូទាត់: {currentStudent.paidBy}
+                    វិធីទូទាត់: {currentMonthStatus?.paidBy || '$ -'}
                   </div>
                 </div>
 
                 <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
                   <div className="text-xs text-slate-500 font-khmer">កាលបរិច្ឆេទបង់ប្រាក់</div>
                   <div className="text-sm font-bold font-mono text-slate-800 mt-2">
-                    {currentStudent.paymentDate}
+                    {currentMonthStatus?.paymentDate || '-'}
                   </div>
                   <div className="text-[11px] text-slate-400 font-khmer mt-0.5">
-                    ក្រុម៖ {currentStudent.feesGroup}
+                    ស្ថានភាព៖ {currentMonthStatus?.label || `Unpaid (${globalMonth})`}
                   </div>
                 </div>
               </div>

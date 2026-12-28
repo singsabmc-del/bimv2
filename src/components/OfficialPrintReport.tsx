@@ -1,7 +1,7 @@
 import { fullFeeOf, isFreeCase } from '../utils/tuition';
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { computeMonthlyFeeSummary } from '../utils/feeSummary';
+import { computeMonthlyFeeSummary, resolveStudentMonthStatus } from '../utils/feeSummary';
 import { NavTab } from './Sidebar';
 import { Printer, X } from 'lucide-react';
 
@@ -133,21 +133,24 @@ export const OfficialPrintReport: React.FC<OfficialPrintReportProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-300">
-                {payableStudents.map((st) => (
-                  <tr key={st.id}>
-                    <td className="py-1.5 px-2 border-r border-slate-300 text-center font-mono">{st.id}</td>
-                    <td className="py-1.5 px-3 border-r border-slate-300 font-khmer font-medium">{st.name}</td>
-                    <td className="py-1.5 px-2 border-r border-slate-300 text-center">{st.gender}</td>
-                    <td className="py-1.5 px-2 border-r border-slate-300 text-center">{st.note}</td>
-                    <td className="py-1.5 px-2 border-r border-slate-300 text-center">{st.feesGroup}</td>
-                    <td className="py-1.5 px-2 border-r border-slate-300 text-center font-mono">{st.paymentDate}</td>
-                    <td className="py-1.5 px-2 border-r border-slate-300 text-center">{st.caseType}</td>
-                    <td className="py-1.5 px-2 border-r border-slate-300 text-center font-bold">{st.paidBy}</td>
-                    <td className="py-1.5 px-3 text-right font-mono font-bold">
-                      {st.cash > 0 ? `$ ${st.cash.toFixed(2)}` : '$ -'}
-                    </td>
-                  </tr>
-                ))}
+                {payableStudents.map((st) => {
+                  const ms = resolveStudentMonthStatus(st, globalMonth, globalYear, fullFeeOf(currentClass));
+                  return (
+                    <tr key={st.id}>
+                      <td className="py-1.5 px-2 border-r border-slate-300 text-center font-mono">{st.id}</td>
+                      <td className="py-1.5 px-3 border-r border-slate-300 font-khmer font-medium">{st.name}</td>
+                      <td className="py-1.5 px-2 border-r border-slate-300 text-center">{st.gender}</td>
+                      <td className="py-1.5 px-2 border-r border-slate-300 text-center">{st.note}</td>
+                      <td className="py-1.5 px-2 border-r border-slate-300 text-center">{ms.label}</td>
+                      <td className="py-1.5 px-2 border-r border-slate-300 text-center font-mono">{ms.paymentDate || '-'}</td>
+                      <td className="py-1.5 px-2 border-r border-slate-300 text-center">{st.caseType}</td>
+                      <td className="py-1.5 px-2 border-r border-slate-300 text-center font-bold">{ms.paidBy}</td>
+                      <td className="py-1.5 px-3 text-right font-mono font-bold">
+                        {ms.cash > 0 ? `$ ${ms.cash.toFixed(2)}` : '$ -'}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
               <tfoot>
                 <tr className="bg-amber-200 font-bold border-t-2 border-slate-500">

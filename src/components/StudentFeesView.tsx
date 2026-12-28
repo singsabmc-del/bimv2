@@ -1,7 +1,7 @@
 import { TUITION_CASES, caseRate, caseOptionLabel, fullFeeOf, isFreeCase } from '../utils/tuition';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
-import { computeMonthlyFeeSummary, resolveStudentMonthStatus, type StudentMonthStatus } from '../utils/feeSummary';
+import { computeMonthlyFeeSummary, resolveStudentMonthStatus, isMonthPaidInHistory, type StudentMonthStatus } from '../utils/feeSummary';
 import { StudentFeeRecord, StudentFeePaymentItem, MONTH_NAMES, MONTH_NAMES_KH } from '../types';
 import {
   Search,
@@ -534,19 +534,9 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
     setSelectedStudent(student);
     const suggestedRate = caseRate(student.caseType, fullFeeOf(currentClass));
 
-    // Detect all months already paid by student
-    const alreadyPaidMonths = new Set<string>();
-    student.feeHistory?.forEach((rec) => {
-      if (rec.months && rec.months.length > 0) {
-        rec.months.forEach((m) => alreadyPaidMonths.add(m));
-      } else if (rec.month) {
-        alreadyPaidMonths.add(rec.month);
-      }
-    });
-
-    // Pick first unpaid month
+    // Pick first unpaid month using shared history matcher
     const firstUnpaid =
-      ACADEMIC_MONTHS.find((m) => !alreadyPaidMonths.has(m)) || `${globalMonth} ${globalYear}`;
+      ACADEMIC_MONTHS.find((m) => !isMonthPaidInHistory(student.feeHistory, m, globalYear)) || `${globalMonth} ${globalYear}`;
 
     const initialMonths = [firstUnpaid];
     setPayMonths(initialMonths);
@@ -565,17 +555,8 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
   // Helper to select quick presets of months (1, 2, 3, 6, 10 months)
   const handleSetQuickPresetMonths = (monthsCount: number) => {
     if (!selectedStudent) return;
-    const alreadyPaidMonths = new Set<string>();
-    selectedStudent.feeHistory?.forEach((rec) => {
-      if (rec.months && rec.months.length > 0) {
-        rec.months.forEach((m) => alreadyPaidMonths.add(m));
-      } else if (rec.month) {
-        alreadyPaidMonths.add(rec.month);
-      }
-    });
-
-    // Find unpaid months
-    const available = ACADEMIC_MONTHS.filter((m) => !alreadyPaidMonths.has(m));
+    // Find unpaid months using shared history matcher
+    const available = ACADEMIC_MONTHS.filter((m) => !isMonthPaidInHistory(selectedStudent.feeHistory, m, globalYear));
     const targetMonths = (available.length >= monthsCount ? available : ACADEMIC_MONTHS).slice(0, monthsCount);
     if (targetMonths.length === 0) targetMonths.push(`${globalMonth} ${globalYear}`);
 
@@ -2678,10 +2659,8 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-44 overflow-y-auto p-1.5 bg-slate-50 border border-slate-200 rounded-xl">
                   {ACADEMIC_MONTHS.map((mStr) => {
                     const isSelected = payMonths.includes(mStr);
-                    // Check if already paid in history
-                    const isAlreadyPaid = selectedStudent.feeHistory?.some((rec) =>
-                      rec.months?.includes(mStr) || rec.month === mStr
-                    );
+                    // Check if already paid in history (supports yearless/abbreviated entries)
+                    const isAlreadyPaid = isMonthPaidInHistory(selectedStudent.feeHistory, mStr, globalYear);
 
                     return (
                       <button
