@@ -221,6 +221,7 @@ interface AppContextType {
       amountUSD: number;
       paidBy: 'ABA' | 'AC' | 'Cash';
       date: string;
+      startDate?: string;
       receiptNo?: string;
       invoiceNo?: string;
       note?: string;
@@ -2418,6 +2419,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       amountUSD: number;
       paidBy: 'ABA' | 'AC' | 'Cash';
       date: string;
+      startDate?: string;
       receiptNo?: string;
       invoiceNo?: string;
       note?: string;
@@ -2478,6 +2480,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           cash: payment.amountUSD,
           feesGroup: feesGroupLabel,
           paymentDate: payment.date,
+          ...(payment.startDate && payment.startDate.trim() ? { startDate: payment.startDate.trim() } : {}),
           paidBy: payment.paidBy,
           feeHistory,
         };

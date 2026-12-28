@@ -1,6 +1,6 @@
 import { caseRate, fullFeeOf } from '../utils/tuition';
 import { StudentRecordsView } from './StudentRecordsView';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { StudentFeeRecord } from '../types';
 import {
@@ -78,6 +78,7 @@ export const StudentPortalView: React.FC = () => {
   const [payAmount, setPayAmount] = useState(12.5);
   const [payMethod, setPayMethod] = useState<'ABA' | 'AC' | 'Cash'>('ABA');
   const [payMonth, setPayMonth] = useState<string>(globalMonth);
+  const [payStartDate, setPayStartDate] = useState<string>('');
   const [payDate, setPayDate] = useState<string>(new Date().toISOString().slice(0, 10));
 
   // Receipt filters
@@ -172,6 +173,31 @@ export const StudentPortalView: React.FC = () => {
 
   const studentBusRouteInfo = studentBus ? (busRoutes || []).find((r) => r.id === studentBus.routeId) : null;
 
+  const toISODateInput = (dStr?: string): string => {
+    if (!dStr) return '';
+    const trimmed = dStr.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+    const parts = trimmed.split(/[-./_]/);
+    if (parts.length === 3) {
+      if (parts[0].length === 2 && parts[2].length === 4 && /^\d+$/.test(parts[0]) && /^\d+$/.test(parts[1])) {
+        return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+      }
+      const monthNames = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+      const mIdx = monthNames.indexOf(parts[1].toLowerCase().slice(0, 3));
+      if (mIdx >= 0 && /^\d+$/.test(parts[0]) && /^\d+$/.test(parts[2])) {
+        const year = parts[2].length === 2 ? `20${parts[2]}` : parts[2];
+        return `${year}-${String(mIdx + 1).padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+      }
+    }
+    return '';
+  };
+
+  useEffect(() => {
+    if (isPayOpen) {
+      setPayStartDate(toISODateInput(currentStudent?.startDate));
+    }
+  }, [isPayOpen, currentStudent?.startDate]);
+
   const handlePayFee = (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentStudent || !currentStudentClass) return;
@@ -179,6 +205,7 @@ export const StudentPortalView: React.FC = () => {
     recordStudentPayment(currentStudentClass.classId, currentStudent.id, {
       month: payMonth || globalMonth,
       date: payDate,
+      startDate: payStartDate || undefined,
       paidBy: payMethod,
       amountUSD: Number(payAmount) || 0,
       sendTelegram: true,
@@ -1396,15 +1423,26 @@ export const StudentPortalView: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-slate-700 font-semibold mb-1 font-khmer">កាលបរិច្ឆេទបង់ប្រាក់</label>
-                <input
-                  type="date"
-                  value={payDate}
-                  onChange={(e) => setPayDate(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg font-mono text-xs"
-                  required
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1 font-khmer">ថ្ងៃចូលរៀន (Start Date)</label>
+                  <input
+                    type="date"
+                    value={payStartDate}
+                    onChange={(e) => setPayStartDate(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg font-mono text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1 font-khmer">កាលបរិច្ឆេទបង់ប្រាក់</label>
+                  <input
+                    type="date"
+                    value={payDate}
+                    onChange={(e) => setPayDate(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg font-mono text-xs"
+                    required
+                  />
+                </div>
               </div>
 
               <div className="p-2.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 text-[11px] flex items-center gap-2">

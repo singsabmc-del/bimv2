@@ -375,6 +375,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
   const [payMonthlyRate, setPayMonthlyRate] = useState<number>(12.5);
   const [payDiscount, setPayDiscount] = useState<number>(0);
   const [payAmount, setPayAmount] = useState<number>(12.5);
+  const [payStartDate, setPayStartDate] = useState<string>('');
   const [payDate, setPayDate] = useState<string>(new Date().toISOString().slice(0, 10));
   const [payInvoiceNo, setPayInvoiceNo] = useState<string>('');
   const [payNote, setPayNote] = useState<string>('');
@@ -548,6 +549,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
     setPayDiscount(0);
     setPayAmount(suggestedRate);
     setPayMethod(student.paidBy !== '$ -' ? (student.paidBy as any) : 'ABA');
+    setPayStartDate(toISODate(student.startDate) || new Date().toISOString().slice(0, 10));
     setPayDate(new Date().toISOString().slice(0, 10));
     setPayInvoiceNo(`INV-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}`);
     setPayNote(`បង់ថ្លៃសិក្សា ${getKhmerMonthName(firstUnpaid)}`);
@@ -640,6 +642,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
       amountUSD: totalAmount,
       paidBy: payMethod,
       date: toSchoolDate(payDate),
+      startDate: payStartDate ? toSchoolDate(payStartDate) : undefined,
       receiptNo,
       invoiceNo,
       note: payNote.trim(),
@@ -2795,8 +2798,8 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                 </div>
               </div>
 
-              {/* Payment Details: Invoice No, Method, Date */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Payment Details: Invoice No, Start Date, Payment Date */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-slate-700 font-semibold mb-1 font-khmer">
                     លេខវិក្កយបត្រ (Invoice No.) *
@@ -2807,6 +2810,18 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                     onChange={(e) => setPayInvoiceNo(e.target.value)}
                     className="w-full px-3 py-1.5 border border-slate-200 rounded-lg font-mono font-bold text-xs bg-white"
                     required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1 font-khmer">
+                    ថ្ងៃចូលរៀន (Start Date)
+                  </label>
+                  <input
+                    type="date"
+                    value={payStartDate}
+                    onChange={(e) => setPayStartDate(e.target.value)}
+                    className="w-full px-3 py-1.5 border border-slate-200 rounded-lg font-mono text-xs bg-white"
                   />
                 </div>
 
