@@ -219,12 +219,15 @@ export function computeMonthlyFeeSummary(
 
   students.forEach((s) => {
     const ms = resolveStudentMonthStatus(s, month, year, fullFee);
+    if (s.caseType === 'Free') {
+      if (ms.status === 'free') freeCount++;
+      return;
+    }
+
     add(due, s, 0);
 
     if (ms.status === 'stopped') {
       add(stopped, s, ms.expectedCash);
-    } else if (ms.status === 'free') {
-      freeCount++;
     } else if (ms.status === 'prepaid') {
       add(prepaid, s, ms.cash);
     } else if (ms.status === 'paid') {

@@ -1,4 +1,4 @@
-import { TUITION_CASES, caseRate, caseOptionLabel, fullFeeOf } from '../utils/tuition';
+import { TUITION_CASES, caseRate, caseOptionLabel, fullFeeOf, isFreeCase } from '../utils/tuition';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { computeMonthlyFeeSummary, resolveStudentMonthStatus, type StudentMonthStatus } from '../utils/feeSummary';
@@ -395,9 +395,14 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
     return map;
   }, [currentClass, globalMonth, globalYear]);
 
+  // Exclude Free students from the tuition payment list
+  const payableStudents = useMemo(() => {
+    return (currentClass?.students || []).filter((st) => !isFreeCase(st.caseType));
+  }, [currentClass]);
+
   // Filter students based on all filter parameters (scoped to the selected month)
   const filteredStudents = useMemo(() => {
-    return (currentClass?.students || []).filter((st) => {
+    return payableStudents.filter((st) => {
       const ms = monthStatusMap.get(st.id);
       const effectivePaidBy = ms ? ms.paidBy : st.paidBy;
       const effectiveStatus = ms ? ms.status : 'unpaid';
@@ -441,7 +446,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
 
       return matchesSearch && matchesCase && matchesGender && matchesPaidBy && matchesMonth && matchesStatus;
     });
-  }, [currentClass, monthStatusMap, searchQuery, filterCase, filterGender, filterPaidBy, filterMonth, filterStatus]);
+  }, [payableStudents, monthStatusMap, searchQuery, filterCase, filterGender, filterPaidBy, filterMonth, filterStatus]);
 
   // Sort students based on sortField and sortDirection (using selected month values)
   const sortedStudents = useMemo(() => {
@@ -1598,7 +1603,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                                 ? 'bg-amber-400 text-slate-950'
                                 : 'bg-slate-200 text-slate-700'
                             }`}>
-                              {cls.students.length}
+                              {(cls.students || []).filter((s) => !isFreeCase(s.caseType)).length}
                             </span>
                           </div>
                         </div>
@@ -1612,7 +1617,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
               <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-khmer flex items-center justify-between">
                 <span>សិស្សសរុបគ្រប់ថ្នាក់៖</span>
                 <strong className="font-mono text-slate-800 text-xs">
-                  {orderedClassList.reduce((sum, c) => sum + (c.students?.length || 0), 0)} នាក់
+                  {orderedClassList.reduce((sum, c) => sum + (c.students || []).filter((s) => !isFreeCase(s.caseType)).length, 0)} នាក់
                 </strong>
               </div>
             </>
@@ -1621,6 +1626,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
             <div className="flex flex-col items-center gap-2 py-2">
               {orderedClassList.map((cls) => {
                 const isSelected = cls.classId === selectedClassId;
+                const payableCount = (cls.students || []).filter((s) => !isFreeCase(s.caseType)).length;
                 return (
                   <button
                     key={cls.classId}
@@ -1631,7 +1637,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                         ? 'bg-slate-900 text-amber-400 shadow-md ring-2 ring-amber-400/50'
                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                     }`}
-                    title={`${cls.className} (${cls.students.length} សិស្ស)`}
+                    title={`${cls.className} (${payableCount} សិស្ស)`}
                   >
                     {cls.className.replace(/[^0-9A-Za-z]/g, '').slice(0, 3) || cls.className.slice(0, 2)}
                   </button>
@@ -1728,7 +1734,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
             <span className="font-bold text-slate-950 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200 flex items-center gap-1.5">
               <span>{currentClass.className}</span>
               <span className="px-1.5 py-0.2 rounded bg-amber-400 text-slate-950 font-mono text-[10px] font-bold">
-                {currentClass.students.length} នាក់
+                {payableStudents.length} នាក់
               </span>
             </span>
             {currentClass.homeroomTeacher && (
@@ -1749,7 +1755,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
             >
               {orderedClassList.map((c) => (
                 <option key={c.classId} value={c.classId}>
-                  {c.className} ({c.students.length})
+                  {c.className} ({(c.students || []).filter((s) => !isFreeCase(s.caseType)).length})
                 </option>
               ))}
             </select>
@@ -1797,7 +1803,6 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
               <option value="unpaid">{t('មិនទាន់បង់ (Unpaid)', 'Unpaid')}</option>
               <option value="prepaid">{t('បង់ពីខែមុន (Prepaid)', 'Prepaid')}</option>
               <option value="stopped">{t('ឈប់រៀន (Stopped)', 'Stopped')}</option>
-              <option value="free">{t('មិនគិតថ្លៃ (Free)', 'Free')}</option>
             </select>
           </div>
 
@@ -1815,7 +1820,6 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
               <option value="full">Full (ទូទៅ 100%)</option>
               <option value="contribute">Contribute (ឧបត្ថម្ភ)</option>
               <option value="50%">50% (ពាក់កណ្តាល)</option>
-              <option value="free">Free (មិនគិតថ្លៃ)</option>
             </select>
           </div>
 
@@ -1890,7 +1894,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 pt-2 border-t border-slate-100">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-khmer">
-              បង្ហាញសិស្សចំនួន <strong>{sortedStudents.length}</strong> នាក់ (ក្នុងចំណោមសរុប {currentClass.students.length} នាក់)
+              បង្ហាញសិស្សចំនួន <strong>{sortedStudents.length}</strong> នាក់ (ក្នុងចំណោមសរុប {payableStudents.length} នាក់)
             </span>
             {sortField && (
               <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full font-mono text-[10px] font-bold">
@@ -2514,7 +2518,6 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                 <th className="py-2.5 px-3 border-r border-amber-500 text-center">General</th>
                 <th className="py-2.5 px-3 border-r border-amber-500 text-center">Contribute</th>
                 <th className="py-2.5 px-3 border-r border-amber-500 text-center">50%</th>
-                <th className="py-2.5 px-3 border-r border-amber-500 text-center">Free</th>
                 <th className="py-2.5 px-3 border-r border-amber-500 text-center">Total Students</th>
                 <th className="py-2.5 px-4 text-right">Cash ($)</th>
               </tr>
@@ -2543,9 +2546,6 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                     <td className="py-2 px-3 border-r border-slate-200 text-center font-mono tabular-nums">
                       {row.fiftyPercent}
                     </td>
-                    <td className="py-2 px-3 border-r border-slate-200 text-center font-mono tabular-nums">
-                      {row.free || 0}
-                    </td>
                     <td className="py-2 px-3 border-r border-slate-200 text-center font-mono font-bold tabular-nums">
                       {row.totalStudents}
                     </td>
@@ -2555,24 +2555,10 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                   </tr>
                 );
               })}
-              {monthlySummary.freeCount > 0 && (
-                <tr className="bg-slate-50/70">
-                  <td className="py-2 px-3 border-r border-slate-200 text-center font-mono text-slate-500">—</td>
-                  <td className="py-2 px-4 border-r border-slate-200 font-khmer font-semibold text-slate-600">
-                    សិស្សសិក្សាឥតគិតថ្លៃ (Free / Scholarship)
-                  </td>
-                  <td className="py-2 px-3 border-r border-slate-200 text-center font-mono tabular-nums text-slate-500">0</td>
-                  <td className="py-2 px-3 border-r border-slate-200 text-center font-mono tabular-nums text-slate-500">0</td>
-                  <td className="py-2 px-3 border-r border-slate-200 text-center font-mono tabular-nums text-slate-500">0</td>
-                  <td className="py-2 px-3 border-r border-slate-200 text-center font-mono tabular-nums font-bold text-slate-700">{monthlySummary.freeCount}</td>
-                  <td className="py-2 px-3 border-r border-slate-200 text-center font-mono font-bold tabular-nums text-slate-700">{monthlySummary.freeCount}</td>
-                  <td className="py-2 px-4 text-right font-mono font-bold tabular-nums text-slate-500">$ -</td>
-                </tr>
-              )}
             </tbody>
             <tfoot>
               <tr className="bg-amber-300 font-bold text-slate-900 border-t-2 border-amber-500">
-                <td colSpan={7} className="py-2 px-4 text-right border-r border-amber-400 uppercase tracking-wide font-khmer">
+                <td colSpan={6} className="py-2 px-4 text-right border-r border-amber-400 uppercase tracking-wide font-khmer">
                   Grand Total Collected ({globalMonth} {globalYear})
                 </td>
                 <td className="py-2 px-4 text-right font-mono tabular-nums text-sm font-black">
@@ -2581,7 +2567,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
               </tr>
               {monthlySummary.prepaidCash > 0 && (
                 <tr className="bg-blue-50 font-bold text-blue-900 border-t border-blue-200 text-[11px]">
-                  <td colSpan={7} className="py-1.5 px-4 text-right border-r border-blue-200 font-khmer">
+                  <td colSpan={6} className="py-1.5 px-4 text-right border-r border-blue-200 font-khmer">
                     សរុបគ្របដណ្តប់ខែ {globalMonth} {globalYear} (Paid + Prepaid) · {monthlySummary.collectionRate}%
                   </td>
                   <td className="py-1.5 px-4 text-right font-mono tabular-nums font-black">

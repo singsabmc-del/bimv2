@@ -1,4 +1,4 @@
-import { fullFeeOf } from '../utils/tuition';
+import { fullFeeOf, isFreeCase } from '../utils/tuition';
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import { computeMonthlyFeeSummary } from '../utils/feeSummary';
@@ -28,6 +28,8 @@ export const OfficialPrintReport: React.FC<OfficialPrintReportProps> = ({
   } = useApp();
 
   const currentClass = classData[selectedClassId] || Object.values(classData)[0];
+  const payableStudents = (currentClass?.students || []).filter((st) => !isFreeCase(st.caseType));
+  const monthlySummary = computeMonthlyFeeSummary(payableStudents, globalMonth, globalYear, currentClass ? fullFeeOf(currentClass) : undefined);
 
   const handlePrint = () => {
     window.print();
@@ -131,7 +133,7 @@ export const OfficialPrintReport: React.FC<OfficialPrintReportProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-300">
-                {currentClass.students.map((st) => (
+                {payableStudents.map((st) => (
                   <tr key={st.id}>
                     <td className="py-1.5 px-2 border-r border-slate-300 text-center font-mono">{st.id}</td>
                     <td className="py-1.5 px-3 border-r border-slate-300 font-khmer font-medium">{st.name}</td>
@@ -153,7 +155,7 @@ export const OfficialPrintReport: React.FC<OfficialPrintReportProps> = ({
                     Total Cash Collected
                   </td>
                   <td className="py-2 px-3 text-right font-mono font-extrabold">
-                    $ {currentClass.totalCollectedCash.toFixed(2)}
+                    $ {monthlySummary.totalCollected.toFixed(2)}
                   </td>
                 </tr>
               </tfoot>
@@ -172,20 +174,18 @@ export const OfficialPrintReport: React.FC<OfficialPrintReportProps> = ({
                     <th className="py-1.5 px-2 border-r border-slate-400 text-center">General</th>
                     <th className="py-1.5 px-2 border-r border-slate-400 text-center">Contribute</th>
                     <th className="py-1.5 px-2 border-r border-slate-400 text-center">50%</th>
-                    <th className="py-1.5 px-2 border-r border-slate-400 text-center">Free</th>
                     <th className="py-1.5 px-2 border-r border-slate-400 text-center">Total</th>
                     <th className="py-1.5 px-3 text-right">Cash ($)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-300">
-                  {computeMonthlyFeeSummary(currentClass.students || [], globalMonth, globalYear, fullFeeOf(currentClass)).rows.map((r) => (
+                  {monthlySummary.rows.map((r) => (
                     <tr key={r.id}>
                       <td className="py-1 px-2 border-r border-slate-300 text-center font-mono">{r.id}</td>
                       <td className="py-1 px-3 border-r border-slate-300 font-khmer">{r.caseKhmer}</td>
                       <td className="py-1 px-2 border-r border-slate-300 text-center font-mono">{r.general}</td>
                       <td className="py-1 px-2 border-r border-slate-300 text-center font-mono">{r.contribute}</td>
                       <td className="py-1 px-2 border-r border-slate-300 text-center font-mono">{r.fiftyPercent}</td>
-                      <td className="py-1 px-2 border-r border-slate-300 text-center font-mono">{r.free || 0}</td>
                       <td className="py-1 px-2 border-r border-slate-300 text-center font-mono font-bold">{r.totalStudents}</td>
                       <td className="py-1 px-3 text-right font-mono font-bold">
                         {r.totalCash > 0 ? `$ ${r.totalCash.toFixed(2)}` : '$ -'}

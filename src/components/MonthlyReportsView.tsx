@@ -1,4 +1,4 @@
-import { fullFeeOf } from '../utils/tuition';
+import { fullFeeOf, isFreeCase } from '../utils/tuition';
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { computeMonthlyFeeSummary } from '../utils/feeSummary';
@@ -68,6 +68,14 @@ export const MonthlyReportsView: React.FC<MonthlyReportsViewProps> = ({
   const [selectedClassReportId, setSelectedClassReportId] = useState<string>(selectedClassId || '1A');
 
   const currentClass = orderedClassList.find((c) => c.classId === selectedClassReportId) || orderedClassList[0] || classData[selectedClassReportId] || Object.values(classData)[0];
+  const reportPayableStudents = useMemo(
+    () => (currentClass?.students || []).filter((st) => !isFreeCase(st.caseType)),
+    [currentClass]
+  );
+  const reportMonthlySummary = useMemo(
+    () => computeMonthlyFeeSummary(reportPayableStudents, globalMonth, globalYear, currentClass ? fullFeeOf(currentClass) : undefined),
+    [reportPayableStudents, globalMonth, globalYear, currentClass]
+  );
 
   const handlePrint = () => {
     window.print();
@@ -278,7 +286,7 @@ export const MonthlyReportsView: React.FC<MonthlyReportsViewProps> = ({
                 >
                   {orderedClassList.map((c) => (
                     <option key={c.classId} value={c.classId}>
-                      {c.className} ({c.period}) · {c.students.length} សិស្ស
+                      {c.className} ({c.period}) · {(c.students || []).filter((s) => !isFreeCase(s.caseType)).length} សិស្ស
                     </option>
                   ))}
                 </select>
@@ -307,10 +315,10 @@ export const MonthlyReportsView: React.FC<MonthlyReportsViewProps> = ({
                 </div>
                 <div className="text-right">
                   <div className="text-xs font-mono font-bold text-emerald-700">
-                    សរុបប្រមូលបាន៖ ${currentClass.totalCollectedCash.toFixed(2)}
+                    សរុបប្រមូលបាន៖ ${reportMonthlySummary.totalCollected.toFixed(2)}
                   </div>
                   <div className="text-[10px] text-slate-500">
-                    អត្រាប្រមូល៖ {currentClass.targetCollectionRate}%
+                    អត្រាប្រមូល៖ {reportMonthlySummary.collectionRate}%
                   </div>
                 </div>
               </div>
@@ -331,7 +339,7 @@ export const MonthlyReportsView: React.FC<MonthlyReportsViewProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
-                    {currentClass.students.map((st, idx) => (
+                    {reportPayableStudents.map((st, idx) => (
                       <tr key={st.id} className="hover:bg-slate-50">
                         <td className="py-2 px-3 text-center font-mono text-slate-500 border-r border-slate-100">
                           {idx + 1}
@@ -394,13 +402,12 @@ export const MonthlyReportsView: React.FC<MonthlyReportsViewProps> = ({
                       <th className="py-2.5 px-3 border-r border-blue-200 text-center">ពេញថ្លៃ (General)</th>
                       <th className="py-2.5 px-3 border-r border-blue-200 text-center">ឧបត្ថម្ភ (Contribute)</th>
                       <th className="py-2.5 px-3 border-r border-blue-200 text-center">បញ្ចុះ 50%</th>
-                      <th className="py-2.5 px-3 border-r border-blue-200 text-center">មិនគិតថ្លៃ (Free)</th>
                       <th className="py-2.5 px-3 border-r border-blue-200 text-center font-bold">សរុបសិស្ស</th>
                       <th className="py-2.5 px-4 text-right font-bold">ទឹកប្រាក់ទទួលបាន ($)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
-                    {computeMonthlyFeeSummary(currentClass.students || [], globalMonth, globalYear, fullFeeOf(currentClass)).rows.map((row) => (
+                    {reportMonthlySummary.rows.map((row) => (
                       <tr key={row.id} className="hover:bg-slate-50">
                         <td className="py-2.5 px-3 text-center font-mono border-r border-slate-200 text-slate-500">
                           {row.id}
@@ -417,9 +424,6 @@ export const MonthlyReportsView: React.FC<MonthlyReportsViewProps> = ({
                         <td className="py-2.5 px-3 text-center font-mono border-r border-slate-200">
                           {row.fiftyPercent}
                         </td>
-                        <td className="py-2.5 px-3 text-center font-mono border-r border-slate-200">
-                          {row.free || 0}
-                        </td>
                         <td className="py-2.5 px-3 text-center font-mono font-bold text-slate-900 border-r border-slate-200">
                           {row.totalStudents}
                         </td>
@@ -431,14 +435,14 @@ export const MonthlyReportsView: React.FC<MonthlyReportsViewProps> = ({
                   </tbody>
                   <tfoot>
                     <tr className="bg-slate-100 font-bold border-t-2 border-slate-300">
-                      <td colSpan={6} className="py-3 px-4 text-right border-r border-slate-300">
+                      <td colSpan={5} className="py-3 px-4 text-right border-r border-slate-300">
                         សរុបថវិកាទទួលបានជាក់ស្តែង (Actual Cash Received):
                       </td>
                       <td className="py-3 px-3 text-center font-mono font-black text-slate-900 border-r border-slate-300">
-                        {currentClass.students.length} នាក់
+                        {reportPayableStudents.length} នាក់
                       </td>
                       <td className="py-3 px-4 text-right font-mono font-black text-emerald-800 text-sm">
-                        ${currentClass.totalCollectedCash.toFixed(2)}
+                        ${reportMonthlySummary.totalCollected.toFixed(2)}
                       </td>
                     </tr>
                   </tfoot>

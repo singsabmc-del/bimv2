@@ -2332,12 +2332,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     });
 
-    const totalStudents = students.length;
+    const totalStudents = generalDue + contributeDue + fiftyDue;
     const totalExpected = cashPaid + cashUnpaid + cashAlready;
     const rate = totalExpected > 0 ? Math.round((cashPaid / totalExpected) * 100) : 0;
 
     const summaryRows: StudentFeeSummaryRow[] = [
-      { id: 1, caseKhmer: 'ចំនួនសិស្សត្រូវបង់ខែ (Total Due)', general: generalDue, contribute: contributeDue, fiftyPercent: fiftyDue, free: freeCount, totalStudents, totalCash: totalExpected },
+      { id: 1, caseKhmer: 'ចំនួនសិស្សត្រូវបង់ខែ (Total Due)', general: generalDue, contribute: contributeDue, fiftyPercent: fiftyDue, totalStudents, totalCash: totalExpected },
       { id: 2, caseKhmer: 'សិស្សឈប់រៀនក្នុងខែ (Dropped / Stopped)', general: generalStopped, contribute: contributeStopped, fiftyPercent: fiftyStopped, totalStudents: generalStopped + contributeStopped + fiftyStopped, totalCash: cashStopped },
       { id: 3, caseKhmer: 'សិស្សបានបង់ពីខែមុនរួច (Prepaid)', general: generalAlready, contribute: contributeAlready, fiftyPercent: fiftyAlready, totalStudents: generalAlready + contributeAlready + fiftyAlready, totalCash: cashAlready },
       { id: 4, caseKhmer: 'សិស្សមិនទាន់បង់ខែ (Unpaid)', general: generalUnpaid, contribute: contributeUnpaid, fiftyPercent: fiftyUnpaid, totalStudents: generalUnpaid + contributeUnpaid + fiftyUnpaid, totalCash: cashUnpaid },

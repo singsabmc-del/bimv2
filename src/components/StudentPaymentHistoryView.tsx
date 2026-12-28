@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import type { StudentFeePaymentItem, StudentFeeRecord } from '../types';
 import { normalizeDateToISO } from '../utils/transactions';
+import { isFreeCase } from '../utils/tuition';
 import { StudentInvoiceHistoryTable } from './StudentInvoiceHistoryTable';
 import { Search, Printer, Download, X, Receipt } from 'lucide-react';
 
@@ -38,7 +39,8 @@ export const StudentPaymentHistoryView: React.FC = () => {
   const all: Row[] = useMemo(() => {
     const out: Row[] = [];
     Object.values(classData || {}).forEach((cls) =>
-      cls.students.forEach((st) =>
+      cls.students.forEach((st) => {
+        if (isFreeCase(st.caseType)) return;
         (st.feeHistory || []).forEach((rec, i) => {
           const date = normalizeDateToISO(rec.date);
           if (!date) return;
@@ -55,8 +57,8 @@ export const StudentPaymentHistoryView: React.FC = () => {
             usd,
             khr: rec.amountKHR || Math.round(usd * rate),
           });
-        })
-      )
+        });
+      })
     );
     return out.sort((a, b) => b.date.localeCompare(a.date) || (b.receipt.receiptNo || '').localeCompare(a.receipt.receiptNo || ''));
   }, [classData, rate]);
