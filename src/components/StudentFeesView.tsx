@@ -385,15 +385,54 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
   const [newClassName, setNewClassName] = useState('');
   const [newClassPeriod, setNewClassPeriod] = useState(`01.10.${globalYear} _ 31.10.${globalYear}`);
 
+  // 12-month academic column headers & year mapping anchored to the active academic year
+  const displayMonths = useMemo(() => {
+    const base = academicMonths && academicMonths.length > 0 ? academicMonths : MONTH_NAMES;
+    return base;
+  }, [academicMonths]);
+
+  const getMonthYear = (monthName: string): number => {
+    const lateMonths = new Set(['october', 'november', 'december']);
+    const m = monthName.trim().toLowerCase();
+    const activeIsLate = lateMonths.has(globalMonth.trim().toLowerCase());
+    if (activeIsLate) {
+      return lateMonths.has(m) ? globalYear : globalYear + 1;
+    }
+    return lateMonths.has(m) ? globalYear - 1 : globalYear;
+  };
+
+  const handleSelectMonthColumn = (monthName: string) => {
+    const targetYear = getMonthYear(monthName);
+    setGlobalMonth(monthName);
+    if (targetYear !== globalYear) {
+      setGlobalYear(targetYear);
+    }
+  };
+
+  // Resolve each student's fee status across all 12 months
+  const yearMonthStatusMap = useMemo(() => {
+    const map = new Map<number, Record<string, StudentMonthStatus>>();
+    const fullFee = currentClass ? fullFeeOf(currentClass) : undefined;
+    (currentClass?.students || []).forEach((st) => {
+      const perMonth: Record<string, StudentMonthStatus> = {};
+      displayMonths.forEach((m) => {
+        perMonth[m] = resolveStudentMonthStatus(st, m, getMonthYear(m), fullFee);
+      });
+      map.set(st.id, perMonth);
+    });
+    return map;
+  }, [currentClass, displayMonths, globalMonth, globalYear]);
+
   // Resolve each student's fee status for the currently selected study month (globalMonth + globalYear)
   const monthStatusMap = useMemo(() => {
     const map = new Map<number, StudentMonthStatus>();
     const fullFee = currentClass ? fullFeeOf(currentClass) : undefined;
     (currentClass?.students || []).forEach((st) => {
-      map.set(st.id, resolveStudentMonthStatus(st, globalMonth, globalYear, fullFee));
+      const cached = yearMonthStatusMap.get(st.id)?.[globalMonth];
+      map.set(st.id, cached || resolveStudentMonthStatus(st, globalMonth, globalYear, fullFee));
     });
     return map;
-  }, [currentClass, globalMonth, globalYear]);
+  }, [currentClass, yearMonthStatusMap, globalMonth, globalYear]);
 
   // Exclude Free students from the tuition payment list
   const payableStudents = useMemo(() => {
@@ -731,6 +770,16 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
     if (!ms) return sum + (Number(st.cash) || 0);
     return sum + (ms.status === 'paid' || ms.status === 'prepaid' ? ms.cash : 0);
   }, 0);
+  const monthlyColumnTotals = useMemo(() => {
+    const totals: Record<string, number> = {};
+    displayMonths.forEach((m) => {
+      totals[m] = sortedStudents.reduce((sum, st) => {
+        const cms = yearMonthStatusMap.get(st.id)?.[m];
+        return sum + (cms && (cms.status === 'paid' || cms.status === 'prepaid') ? cms.cash : 0);
+      }, 0);
+    });
+    return totals;
+  }, [displayMonths, sortedStudents, yearMonthStatusMap]);
 
   // ---------- Bulk actions on selected students ----------
   const canBulk = !!permissions.canEdit;
@@ -2155,18 +2204,8 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                   </div>
                 </th>
                 <th
-                  onClick={() => handleSort('feesGroup')}
-                  className="py-2.5 px-3 border-b border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group"
-                  title={t('ចុចដើម្បីតម្រៀបតាមស្ថានភាពថ្លៃសិក្សា', 'Sort by Fees Status')}
-                >
-                  <div className="inline-flex items-center justify-center">
-                    <span>Fees ({globalMonth})</span>
-                    {renderSortIndicator('feesGroup')}
-                  </div>
-                </th>
-                <th
                   onClick={() => handleSort('startDate')}
-                  className="py-2.5 px-3 border-b border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group"
+                  className="py-2.5 px-2.5 border-b border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group whitespace-nowrap"
                   title={t('ចុចដើម្បីតម្រៀបតាមកាលបរិច្ឆេទចូលរៀន', 'Sort by Start Date')}
                 >
                   <div className="inline-flex items-center justify-center">
@@ -2175,18 +2214,8 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                   </div>
                 </th>
                 <th
-                  onClick={() => handleSort('paymentDate')}
-                  className="py-2.5 px-3 border-b border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group"
-                  title={t('ចុចដើម្បីតម្រៀបតាមកាលបរិច្ឆេទបង់ប្រាក់', 'Sort by Payment Date')}
-                >
-                  <div className="inline-flex items-center justify-center">
-                    <span>Payment Date</span>
-                    {renderSortIndicator('paymentDate')}
-                  </div>
-                </th>
-                <th
                   onClick={() => handleSort('caseType')}
-                  className="py-2.5 px-3 border-b border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group"
+                  className="py-2.5 px-2.5 border-b border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group whitespace-nowrap"
                   title={t('ចុចដើម្បីតម្រៀបតាម Case', 'Sort by Case')}
                 >
                   <div className="inline-flex items-center justify-center">
@@ -2194,10 +2223,47 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                     {renderSortIndicator('caseType')}
                   </div>
                 </th>
+                {displayMonths.map((m) => {
+                  const isActiveMonth = m.trim().toLowerCase() === globalMonth.trim().toLowerCase();
+                  const khmerShort = (MONTH_NAMES_KH[m] || m).split(' ')[0];
+                  const yrShort = String(getMonthYear(m)).slice(-2);
+                  return (
+                    <th
+                      key={m}
+                      onClick={() => handleSelectMonthColumn(m)}
+                      className={`py-2 px-2 border-b border-r border-amber-500 text-center cursor-pointer transition-colors whitespace-nowrap min-w-[78px] ${
+                        isActiveMonth
+                          ? 'bg-amber-500 text-slate-950 ring-inset ring-2 ring-slate-900/25'
+                          : 'bg-amber-400 hover:bg-amber-500/70 text-slate-900'
+                      }`}
+                      title={t(
+                        `ចុចដើម្បីមើលតារាងសង្ខេបខែ ${m} ${getMonthYear(m)}`,
+                        `Click to view summary for ${m} ${getMonthYear(m)}`
+                      )}
+                    >
+                      <div className="flex flex-col items-center leading-tight">
+                        <span className="font-khmer text-[11px] font-bold">{khmerShort}</span>
+                        <span className={`font-mono text-[9px] font-bold ${isActiveMonth ? 'text-slate-900' : 'text-amber-950/75'}`}>
+                          {m.slice(0, 3)} {yrShort}
+                        </span>
+                      </div>
+                    </th>
+                  );
+                })}
+                <th
+                  onClick={() => handleSort('paymentDate')}
+                  className="py-2.5 px-2.5 border-b border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group whitespace-nowrap"
+                  title={t('កាលបរិច្ឆេទបង់ប្រាក់សម្រាប់ខែសកម្ម', 'Payment Date for active month')}
+                >
+                  <div className="inline-flex items-center justify-center">
+                    <span>Payment Date</span>
+                    {renderSortIndicator('paymentDate')}
+                  </div>
+                </th>
                 <th
                   onClick={() => handleSort('paidBy')}
-                  className="py-2.5 px-3 border-b border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group"
-                  title={t('ចុចដើម្បីតម្រៀបតាមវិធីទូទាត់', 'Sort by Payment Method')}
+                  className="py-2.5 px-2.5 border-b border-r border-amber-500 text-center cursor-pointer hover:bg-amber-500/80 transition-colors group whitespace-nowrap"
+                  title={t('វិធីទូទាត់សម្រាប់ខែសកម្ម', 'Payment Method for active month')}
                 >
                   <div className="inline-flex items-center justify-center">
                     <span>Paid by</span>
@@ -2206,11 +2272,11 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                 </th>
                 <th
                   onClick={() => handleSort('cash')}
-                  className="py-2.5 px-4 border-b border-r border-amber-500 text-right cursor-pointer hover:bg-amber-500/80 transition-colors group"
-                  title={t('ចុចដើម្បីតម្រៀបតាមចំនួនទឹកប្រាក់ ($)', 'Sort by Cash Amount')}
+                  className="py-2.5 px-3 border-b border-r border-amber-500 text-right cursor-pointer hover:bg-amber-500/80 transition-colors group whitespace-nowrap"
+                  title={t('ចំនួនទឹកប្រាក់សម្រាប់ខែសកម្ម ($)', 'Cash Amount for active month ($)')}
                 >
                   <div className="inline-flex items-center justify-end">
-                    <span>Cash ($)</span>
+                    <span>Cash ({globalMonth.slice(0, 3)})</span>
                     {renderSortIndicator('cash')}
                   </div>
                 </th>
@@ -2226,7 +2292,7 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
             <tbody>
               {sortedStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={canBulk ? 13 : 12} className="py-12 text-center text-slate-400 font-khmer text-xs">
+                  <td colSpan={(canBulk ? 12 : 11) + displayMonths.length} className="py-12 text-center text-slate-400 font-khmer text-xs">
                     មិនមានទិន្នន័យសិស្សត្រូវនឹងលក្ខខណ្ឌតម្រងខាងលើឡើយ
                   </td>
                 </tr>
@@ -2328,35 +2394,63 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
                       <td className="py-2.5 px-3 border-b border-r border-slate-200 text-center font-medium text-slate-600">
                         {st.note}
                       </td>
-                      <td className="py-2.5 px-3 border-b border-r border-slate-200 text-center font-medium">
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
-                            isPaid
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : isStopped
-                              ? 'bg-rose-100 text-rose-800'
-                              : isAlready
-                              ? 'bg-blue-100 text-blue-800'
-                              : isFree
-                              ? 'bg-slate-100 text-slate-700'
-                              : 'bg-amber-100 text-amber-800'
-                          }`}
-                        >
-                          {displayLabel}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 border-b border-r border-slate-200 text-center font-mono text-[11px] text-slate-600 whitespace-nowrap">
+                      <td className="py-2.5 px-2.5 border-b border-r border-slate-200 text-center font-mono text-[11px] text-slate-600 whitespace-nowrap">
                         {st.startDate}
                       </td>
-                      <td className="py-2.5 px-3 border-b border-r border-slate-200 text-center font-mono text-[11px] whitespace-nowrap">
+                      <td className="py-2.5 px-2.5 border-b border-r border-slate-200 text-center font-semibold text-slate-800 whitespace-nowrap">
+                        {st.caseType}
+                      </td>
+                      {displayMonths.map((m) => {
+                        const cms = yearMonthStatusMap.get(st.id)?.[m];
+                        const stStatus = cms?.status || 'unpaid';
+                        const isActiveMonth = m.trim().toLowerCase() === globalMonth.trim().toLowerCase();
+                        const monthYr = getMonthYear(m);
+                        const cellBg = isActiveMonth ? 'bg-amber-50/70' : '';
+                        return (
+                          <td
+                            key={m}
+                            onClick={() => handleSelectMonthColumn(m)}
+                            className={`py-2 px-1.5 border-b border-r border-slate-200 text-center cursor-pointer whitespace-nowrap transition-colors ${cellBg}`}
+                            title={
+                              stStatus === 'paid' || stStatus === 'prepaid'
+                                ? `${m} ${monthYr}: ${stStatus === 'prepaid' ? 'Already Paid' : 'Paid'} $${(cms?.cash || 0).toFixed(2)}${cms?.paymentDate ? ` · ${cms.paymentDate}` : ''}${cms?.paidBy && cms.paidBy !== '$ -' ? ` · ${cms.paidBy}` : ''}`
+                                : stStatus === 'stopped'
+                                ? `${m} ${monthYr}: Stopped`
+                                : `${m} ${monthYr}: Unpaid`
+                            }
+                          >
+                            {stStatus === 'paid' ? (
+                              <span className="inline-block px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-mono font-bold tabular-nums">
+                                ${(cms?.cash || 0).toFixed(2)}
+                              </span>
+                            ) : stStatus === 'prepaid' ? (
+                              <span className="inline-block px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-mono font-bold tabular-nums">
+                                ${(cms?.cash || 0).toFixed(2)}
+                              </span>
+                            ) : stStatus === 'stopped' ? (
+                              <span className="inline-block px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-khmer font-bold">
+                                ឈប់
+                              </span>
+                            ) : (
+                              <span
+                                className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                                  isActiveMonth
+                                    ? 'bg-amber-200/80 text-amber-950 font-bold'
+                                    : 'bg-amber-50 text-amber-700/80'
+                                }`}
+                              >
+                                Unpaid
+                              </span>
+                            )}
+                          </td>
+                        );
+                      })}
+                      <td className="py-2.5 px-2.5 border-b border-r border-slate-200 text-center font-mono text-[11px] whitespace-nowrap">
                         <span className={!isCovered && !isStopped && !isFree ? 'text-rose-600 font-bold' : 'text-slate-700'}>
                           {displayPaymentDate}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 border-b border-r border-slate-200 text-center font-semibold text-slate-800">
-                        {st.caseType}
-                      </td>
-                      <td className="py-2.5 px-3 border-b border-r border-slate-200 text-center font-mono text-xs font-bold text-slate-700 whitespace-nowrap">
+                      <td className="py-2.5 px-2.5 border-b border-r border-slate-200 text-center font-mono text-xs font-bold text-slate-700 whitespace-nowrap">
                         {displayPaidBy}
                       </td>
                       <td className="py-2.5 px-4 border-b border-r border-slate-200 text-right font-mono font-bold tabular-nums whitespace-nowrap">
@@ -2459,10 +2553,28 @@ export const StudentFeesView: React.FC<StudentFeesViewProps> = ({ onPrintReport,
             </tbody>
             <tfoot>
               <tr className="bg-amber-300 font-bold text-slate-900">
-                <td colSpan={canBulk ? 11 : 10} className="py-2.5 px-4 text-right border-t-2 border-r border-amber-500 uppercase tracking-wide font-khmer bg-amber-300">
-                  {t(`សរុបទឹកប្រាក់ខែ ${globalMonth} ${globalYear} (Paid + Prepaid)`, `Total for ${globalMonth} ${globalYear}`)}:
+                <td colSpan={canBulk ? 8 : 7} className="py-2.5 px-3 text-right border-t-2 border-r border-amber-500 uppercase tracking-wide font-khmer bg-amber-300 whitespace-nowrap">
+                  {t('សរុបតាមខែ (Monthly Total)', 'Monthly Total')}:
                 </td>
-                <td className="py-2.5 px-4 text-right font-mono tabular-nums text-base border-t-2 border-r border-amber-500 text-slate-950 font-black bg-amber-300 whitespace-nowrap">
+                {displayMonths.map((m) => {
+                  const isActiveMonth = m.trim().toLowerCase() === globalMonth.trim().toLowerCase();
+                  const total = monthlyColumnTotals[m] || 0;
+                  return (
+                    <td
+                      key={m}
+                      onClick={() => handleSelectMonthColumn(m)}
+                      className={`py-2 px-1.5 text-center font-mono tabular-nums text-[11px] border-t-2 border-r border-amber-500 cursor-pointer whitespace-nowrap ${
+                        isActiveMonth ? 'bg-amber-400 text-slate-950 font-black' : 'bg-amber-300 text-slate-800 font-bold'
+                      }`}
+                    >
+                      {total > 0 ? `$${total.toFixed(2)}` : '$ -'}
+                    </td>
+                  );
+                })}
+                <td colSpan={2} className="py-2.5 px-2 text-right border-t-2 border-r border-amber-500 font-khmer text-[11px] bg-amber-300 whitespace-nowrap">
+                  {globalMonth.slice(0, 3)} {globalYear}:
+                </td>
+                <td className="py-2.5 px-3 text-right font-mono tabular-nums text-sm border-t-2 border-r border-amber-500 text-slate-950 font-black bg-amber-300 whitespace-nowrap">
                   $ {displayedCashTotal.toFixed(2)}
                 </td>
                 <td
